@@ -273,6 +273,58 @@ def test_raiz_sem_query_abre_index_com_sessao_valida(tmp_path):
         server.server_close()
 
 
+def test_token_na_url_serve_painel(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        status, cookie, body = request(server, '/?t=qr-demo-token')
+        index_path = Path(__file__).parents[2] / 'frontend' / 'web' / 'index.html'
+        assert status == 200
+        assert body == index_path.read_bytes()
+        assert cookie and 'hub_sessao=' in cookie
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_cookie_persistente(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        assert 'Max-Age=2592000' in cookie
+        assert 'HttpOnly' in cookie
+        assert 'SameSite=Lax' in cookie
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_sem_token_na_url_com_cookie_serve_painel(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        status, _, body = request(server, '/', cookie.split(';')[0])
+        index_path = Path(__file__).parents[2] / 'frontend' / 'web' / 'index.html'
+        assert status == 200
+        assert body == index_path.read_bytes()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_novo_qr_invalida_o_antigo(tmp_path):
+    from hub.session import QrTokenStore
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='ignorado', senha='pw', data_dir=tmp_path)
+    token_store = QrTokenStore(tmp_path / 'sessao.json')
+    token_antigo = token_store.obter('token-antigo-inventado')
+    server = criar(config, Store(), demo=True, qr_token_store=token_store)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        token_novo = server.gerar_novo_qr()
+        assert token_novo != token_antigo
+        assert request(server, f'/?t={token_antigo}')[0] == 401
+        assert request(server, f'/?t={token_novo}')[0] == 200
+    finally:
+        server.shutdown(); server.server_close()
+
+
 def test_estado_demo_bate_com_contrato(tmp_path):
     server, _ = setup_server(tmp_path)
     try:

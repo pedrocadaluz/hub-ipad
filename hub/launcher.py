@@ -21,6 +21,7 @@ from .adapters.vercel import VercelAdapter
 from .adapters.supabase import SupabaseAdapter
 from .collector import Collector
 from .server import criar
+from .session import QrTokenStore
 from .state import Store
 
 
@@ -68,6 +69,10 @@ def deve_desligar_por_ociosidade(ultimo_cliente, agora, limite_s=1800):
     return (agora - ultimo_cliente).total_seconds() >= limite_s
 
 
+def endereco_qr(ip, porta, token):
+    return f'http://{ip}:{porta}/?t={token}'
+
+
 def rede_publica_windows():
     try:
         result = subprocess.run(
@@ -86,14 +91,30 @@ def abrir_janela(server, ip, token, iniciar_coletor=None, demo=False):
     root.title('Hub iPad')
     root.configure(bg='white')
     root.resizable(False, False)
-    url = f'http://{ip}:{server.server_port}/?t={token}'
-    qr = segno.make(url, error='m')
-    buffer = io.BytesIO()
-    qr.save(buffer, kind='png', scale=8, border=3, dark='#14110F', light='#FFFFFF')
-    encoded = base64.b64encode(buffer.getvalue())
-    image = tk.PhotoImage(data=encoded.decode('ascii'))
-    tk.Label(root, image=image, bg='white').pack(padx=24, pady=(24, 12))
-    tk.Label(root, text=url, font=('Segoe UI', 14), bg='white', fg='#14110F').pack(padx=20, pady=8)
+    porta = server.server_port
+    url = endereco_qr(ip, porta, token)
+    qr_label = tk.Label(root, bg='white')
+    qr_label.pack(padx=24, pady=(24, 12))
+    qr_images = []
+
+    def atualizar_qr(novo_token):
+        novo_url = endereco_qr(ip, porta, novo_token)
+        qr = segno.make(novo_url, error='m')
+        buffer = io.BytesIO()
+        qr.save(buffer, kind='png', scale=8, border=3, dark='#14110F', light='#FFFFFF')
+        encoded = base64.b64encode(buffer.getvalue())
+        image = tk.PhotoImage(data=encoded.decode('ascii'))
+        qr_images[:] = [image]
+        qr_label.configure(image=image)
+        endereco.configure(state='normal')
+        endereco.delete(0, tk.END)
+        endereco.insert(0, novo_url)
+        endereco.configure(state='readonly')
+
+    endereco = tk.Entry(root, font=('Segoe UI', 11), width=48, readonlybackground='white')
+    endereco.pack(padx=20, pady=8)
+    atualizar_qr(token)
+    tk.Label(root, text='No iPad: abra a Câmera, aponte para o QR', font=('Segoe UI', 10), bg='white', fg='#555').pack(pady=4)
     status = 'Modo demonstração' if demo else 'Servidor ativo'
     tk.Label(root, text=status, font=('Segoe UI', 10), bg='white', fg='#555').pack(pady=4)
 
@@ -123,7 +144,8 @@ def abrir_janela(server, ip, token, iniciar_coletor=None, demo=False):
         server.server_close()
         root.destroy()
 
-    tk.Button(root, text='Desligar', command=close, font=('Segoe UI', 11), bg='#1E1A17', fg='white', relief='flat', padx=18, pady=8).pack(pady=(8, 20))
+    tk.Button(root, text='Gerar novo QR', command=lambda: atualizar_qr(server.gerar_novo_qr()), font=('Segoe UI', 11), bg='#1E1A17', fg='white', relief='flat', padx=18, pady=8).pack(pady=(8, 4))
+    tk.Button(root, text='Desligar', command=close, font=('Segoe UI', 11), bg='#1E1A17', fg='white', relief='flat', padx=18, pady=8).pack(pady=(4, 20))
     root.protocol('WM_DELETE_WINDOW', close)
     root.after(5000, monitor)
     root.mainloop()
@@ -136,11 +158,13 @@ def main(argv=None):
     parser.add_argument('--demo', action='store_true', help='servir dados inventados de demonstração')
     args = parser.parse_args(argv)
     cfg = config_module.load()
+    qr_token_store = QrTokenStore(cfg.data_dir / 'sessao.json')
+    token = qr_token_store.obter(cfg.token)
     ip = descobrir_ip_privado()
     if not ip:
         raise SystemExit('Nenhum IP privado encontrado. Conecte-se a uma rede local ou use o hotspot do celular.')
     port = porta_livre(cfg.port, cfg.host)
-    cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, cfg.token, cfg.senha, integracoes=cfg.integracoes)
+    cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, token, cfg.senha, integracoes=cfg.integracoes)
     if rede_publica_windows():
         root = tk.Tk(); root.withdraw()
         messagebox.showwarning('Rede pública', 'A rede atual está marcada como pública. O Hub só funciona na rede local. Considere usar o hotspot do celular.')
@@ -153,7 +177,7 @@ def main(argv=None):
         VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
         SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]
     collector = None if args.demo else Collector(adapters, store)
-    server = criar(cfg, store, demo=args.demo, collector=collector)
+    server = criar(cfg, store, demo=args.demo, collector=collector, qr_token_store=qr_token_store)
     try:
         abrir_janela(server, ip, cfg.token, collector.iniciar if collector else None, args.demo)
     finally:

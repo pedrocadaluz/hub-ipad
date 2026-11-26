@@ -35,10 +35,11 @@ def ip_privado(address: str) -> bool:
         return False
 
 
-def criar(config, store, demo=False, collector=None):
+def criar(config, store, demo=False, collector=None, qr_token_store=None):
     data_dir = Path(config.data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     sessions = set()
+    qr_token = {'value': config.token}
     privacy = {'logs': False}
     demo_github_selection = None
     layout_file = data_dir / 'layout.json'
@@ -94,11 +95,14 @@ def criar(config, store, demo=False, collector=None):
                 self._send(HTTPStatus.FORBIDDEN, {'erro': 'Acesso permitido somente na rede local.'})
                 return
             query = parse_qs(parsed.query)
-            if parsed.path == '/' and query.get('t') and hmac.compare_digest(query['t'][0], config.token):
+            if parsed.path == '/' and 't' in query:
+                if not query['t'] or not hmac.compare_digest(query['t'][0], qr_token['value']):
+                    self._send(HTTPStatus.UNAUTHORIZED, {'erro': 'QR code inválido. Gere um novo QR no computador.'})
+                    return
                 session = secrets.token_urlsafe(32)
                 sessions.add(session)
-                cookie = f'hub_sessao={session}; HttpOnly; SameSite=Lax; Path=/'
-                self._send(HTTPStatus.OK, '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Hub iPad</title><p>Conectado. Abra o painel.</p></html>', 'text/html; charset=utf-8', {'Set-Cookie': cookie})
+                cookie = f'hub_sessao={session}; Max-Age=2592000; HttpOnly; SameSite=Lax; Path=/'
+                self._static('/', {'Set-Cookie': cookie, 'Cache-Control': 'no-store'})
                 return
             if parsed.path == '/' and not query:
                 if not self._autorizado():
@@ -213,7 +217,7 @@ def criar(config, store, demo=False, collector=None):
                 except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o serviço.'}
             return {}
 
-        def _static(self, url_path):
+        def _static(self, url_path, headers=None):
             root = Path(__file__).resolve().parent.parent / 'web'
             if not root.is_dir():
                 root = Path(__file__).resolve().parents[2] / 'frontend' / 'web'
@@ -225,7 +229,10 @@ def criar(config, store, demo=False, collector=None):
                 content = target.read_bytes()
             except OSError:
                 self._send(404, {'erro': 'Página não encontrada.'}); return
-            self._send(200, content, tipo_conteudo(target.suffix), {'Cache-Control': 'public, max-age=300'})
+            response_headers = {'Cache-Control': 'public, max-age=300'}
+            if headers:
+                response_headers.update(headers)
+            self._send(200, content, tipo_conteudo(target.suffix), response_headers)
 
         def do_PUT(self):
             nonlocal layout, demo_github_selection
@@ -280,5 +287,14 @@ def criar(config, store, demo=False, collector=None):
     server.session_count = lambda: len(sessions)
     server.collector = collector
     server.last_client_activity = __import__('time').monotonic()
+
+    def gerar_novo_qr():
+        novo = qr_token_store.gerar_novo() if qr_token_store else secrets.token_urlsafe(32)
+        qr_token['value'] = novo
+        sessions.clear()
+        return novo
+
+    server.qr_token = lambda: qr_token['value']
+    server.gerar_novo_qr = gerar_novo_qr
     return server
 
