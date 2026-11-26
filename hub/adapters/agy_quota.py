@@ -1,12 +1,13 @@
 import json
 
+from .shapes import objeto, registros
 from .command_quota import ComandoQuotaAdapter
 
 
 def analisar_antigravity(stdout):
     try: data = json.loads(stdout)
     except (TypeError, ValueError): return None
-    groups = (data.get('command') or {}).get('data', {}).get('groups') if isinstance(data, dict) else None
+    groups = objeto(objeto(objeto(data).get('command')).get('data')).get('groups')
     if not isinstance(groups, list): return None
     output = []
     for group in groups:
@@ -15,7 +16,7 @@ def analisar_antigravity(stdout):
         title = {'Gemini Models': 'Modelos Gemini', 'Claude and GPT models': 'Modelos Claude e GPT'}.get(name)
         if not title: continue
         items = []
-        for bucket in group.get('buckets') or []:
+        for bucket in registros(group.get('buckets')):
             if not isinstance(bucket, dict): continue
             remaining = bucket.get('remaining_fraction')
             if not isinstance(remaining, (int, float)): continue

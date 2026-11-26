@@ -2,6 +2,7 @@ from urllib.parse import quote, urlencode
 import re
 
 from .api import ApiAdapter
+from .shapes import registros
 
 
 def parse_metrics(raw):
@@ -50,7 +51,10 @@ class SupabaseAdapter(ApiAdapter):
         self._cpu_samples = {}
 
     def _project(self, ref):
-        return self._get_json(self.base_url + f'/projects/{quote(ref)}')
+        project = self._get_json(self.base_url + f'/projects/{quote(ref)}')
+        if not isinstance(project, dict):
+            raise RuntimeError('Resposta de projeto invalida.')
+        return project
 
     def _health(self, ref):
         query = urlencode({'services': 'auth,db,realtime,rest,storage'})
@@ -105,18 +109,18 @@ class SupabaseAdapter(ApiAdapter):
             self._cpu_samples[ref] = (now, metrics)
         services = {name: {'avisos': 0, 'erros': 0, 'serie': []} for name in ['postgres', 'edge_functions', 'auth', 'storage', 'realtime']}
         mapping = {'db': 'postgres', 'postgres': 'postgres', 'edge_functions': 'edge_functions', 'auth': 'auth', 'storage': 'storage', 'realtime': 'realtime'}
-        for item in health if isinstance(health, list) else []:
+        for item in registros(health):
             key = mapping.get(str(item.get('name', '')).lower())
             if key and 'UNHEALTHY' in str(item.get('status', '')).upper():
                 services[key]['erros'] += 1
         warnings = []
-        for item in advisors if isinstance(advisors, list) else []:
+        for item in registros(advisors):
             level = str(item.get('level', '')).lower()
             warnings.append({'mensagem': str(item.get('title') or item.get('name') or 'Aviso de seguranca')[:160]})
             if level in ('warn', 'warning', 'info'):
                 services['postgres']['avisos'] += 1
         backups = backups_data.get('backups', []) if isinstance(backups_data, dict) else []
-        latest_backup = max((item.get('inserted_at') for item in backups if item.get('inserted_at')), default=None)
+        latest_backup = max((item.get('inserted_at') for item in registros(backups) if item.get('inserted_at')), default=None)
         latest_migration = max((item.get('inserted_at') or item.get('created_at') or item.get('version') for item in migrations_data if isinstance(item, dict) and (item.get('inserted_at') or item.get('created_at') or item.get('version'))), default=None) if isinstance(migrations_data, list) else None
         def metric_sum(name):
             rows = metrics.get(name, [])

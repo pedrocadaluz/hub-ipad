@@ -2,6 +2,7 @@ from urllib.parse import urlencode
 from datetime import datetime, timezone
 
 from .api import ApiAdapter
+from .shapes import objeto, registros
 from ..mask import mascarar
 
 
@@ -18,7 +19,7 @@ class VercelAdapter(ApiAdapter):
         params = {'limit': 10}
         if self.team_id: params['teamId'] = self.team_id
         data = self._get_json(self.base_url + '/v6/deployments?' + urlencode(params))
-        return (data or {}).get('deployments', [])
+        return registros(objeto(data).get('deployments'))
 
     def coletar(self):
         if not self.token: return self._missing()
@@ -40,14 +41,14 @@ class VercelAdapter(ApiAdapter):
             output = []
             logs = None
             for deploy in rows[:10]:
-                output.append({'projeto': deploy.get('name', ''), 'estado': {'READY':'pronto','BUILDING':'construindo','ERROR':'erro'}.get(deploy.get('state'), 'construindo'), 'branch': deploy.get('meta', {}).get('githubCommitRef'), 'mensagem': '', 'duracao_s': None, 'em': deploy.get('createdAt')})
+                output.append({'projeto': deploy.get('name', ''), 'estado': {'READY':'pronto','BUILDING':'construindo','ERROR':'erro'}.get(deploy.get('state'), 'construindo'), 'branch': objeto(deploy.get('meta')).get('githubCommitRef'), 'mensagem': '', 'duracao_s': None, 'em': deploy.get('createdAt')})
             logs_erro = False
             if revelado and rows:
                 try:
                     params = {'direction': 'backward', 'limit': 20}
                     team = '&' + urlencode({'teamId': self.team_id}) if self.team_id else ''
                     events = self._get_json(self.base_url + f"/v2/deployments/{rows[0].get('uid')}/events?" + urlencode(params) + team) or []
-                    logs = [{'hora': None, 'mensagem': self.truncar(mascarar(str(event.get('text', ''))), 160)} for event in events if event.get('type') == 'text']
+                    logs = [{'hora': None, 'mensagem': self.truncar(mascarar(str(event.get('text', ''))), 160)} for event in registros(events) if event.get('type') == 'text']
                 except (PermissionError, RuntimeError):
                     logs_erro = True
             return {'estado': 'aviso' if logs_erro else 'ok', 'deploys': output, 'deploys_erro': False, 'log_build': None if logs_erro else logs, 'log_build_erro': logs_erro, 'logs_privados': not revelado}

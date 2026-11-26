@@ -52,11 +52,15 @@ def _contadores_rede(psutil_module):
         stats = {}
     recv = sent = 0
     for name, counters in interfaces.items():
+        if not isinstance(name, str):
+            continue
         lowered = name.casefold()
         if any(marker in lowered for marker in _VIRTUAL_INTERFACE_MARKERS):
             continue
         status = stats.get(name)
-        if status is None or not status.isup:
+        if not getattr(status, 'isup', False):
+            continue
+        if not all(isinstance(getattr(counters, field, None), (int, float)) for field in ('bytes_recv', 'bytes_sent')):
             continue
         recv += counters.bytes_recv
         sent += counters.bytes_sent

@@ -2,6 +2,7 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
+from .shapes import objeto, registros
 from .command_quota import ComandoQuotaAdapter, reset_expirado
 
 
@@ -13,7 +14,7 @@ def analisar_claude(stdout):
     for line in stdout.splitlines():
         try: message = json.loads(line)
         except (ValueError, TypeError): continue
-        if message.get('type') != 'control_response' or message.get('response', {}).get('request_id') != 'hub-usage':
+        if not isinstance(message, dict) or message.get('type') != 'control_response' or objeto(message.get('response')).get('request_id') != 'hub-usage':
             continue
         response = message.get('response', {}).get('response')
         if not isinstance(response, dict): return None
@@ -27,14 +28,14 @@ def analisar_claude(stdout):
             if isinstance(row, dict) and isinstance(row.get('utilization'), (int, float)):
                 windows.append({'nome': label, 'pct': max(0, min(100, round(row['utilization']))), 'reinicia_em': _iso_reset(row.get('resets_at'))})
         models = []
-        for row in limits.get('model_scoped') or []:
+        for row in registros(limits.get('model_scoped')):
             if isinstance(row, dict) and isinstance(row.get('utilization'), (int, float)):
                 models.append({'titulo': str(row.get('display_name') or 'Modelo'), 'item': {'nome': 'Semanal', 'pct': max(0, min(100, round(row['utilization']))), 'reinicia_em': _iso_reset(row.get('resets_at'))}})
         if not models:
-            for row in limits.get('limits') or []:
+            for row in registros(limits.get('limits')):
                 if isinstance(row, dict) and row.get('kind') == 'weekly_scoped' and isinstance(row.get('percent'), (int, float)):
-                    scope = row.get('scope') or {}
-                    model = (scope.get('model') or {}).get('display_name') or 'Modelo'
+                    scope = objeto(row.get('scope'))
+                    model = objeto(scope.get('model')).get('display_name') or 'Modelo'
                     models.append({'titulo': str(model), 'item': {'nome': 'Semanal', 'pct': max(0, min(100, round(row['percent']))), 'reinicia_em': _iso_reset(row.get('resets_at'))}})
         if not windows and not models: return None
         return {'plano': plan, 'grupos': [{'titulo': 'Limites do plano', 'itens': windows}] + [{'titulo': model['titulo'], 'itens': [model['item']]} for model in models]}

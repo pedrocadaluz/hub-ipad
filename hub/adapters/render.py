@@ -2,6 +2,7 @@ from urllib.parse import urlencode, quote
 from datetime import datetime, timezone
 
 from .api import ApiAdapter
+from .shapes import registros
 from ..mask import mascarar
 
 
@@ -16,7 +17,11 @@ class RenderAdapter(ApiAdapter):
 
     def _services(self):
         data = self._get_json(self.base_url + '/services?limit=20')
-        return [item.get('service', item) for item in (data or []) if isinstance(item, dict)]
+        return [service for item in registros(data) if isinstance(service := item.get('service', item), dict)]
+
+    def _deploys(self, sid, limit):
+        data = self._get_json(self.base_url + f'/services/{quote(sid)}/deploys?limit={limit}')
+        return [deploy for row in registros(data) if isinstance(deploy := row.get('deploy', row), dict)]
 
     def coletar(self):
         if not self.token: return self._missing()
@@ -30,8 +35,8 @@ class RenderAdapter(ApiAdapter):
                 if not sid:
                     continue
                 try:
-                    rows = self._get_json(self.base_url + f'/services/{quote(sid)}/deploys?limit=1') or []
-                    deploy = rows[0].get('deploy', rows[0]) if rows else {}
+                    rows = self._deploys(sid, 1)
+                    deploy = rows[0] if rows else {}
                     if deploy.get('createdAt'):
                         deploy_times.append(deploy['createdAt'])
                 except (PermissionError, RuntimeError):
@@ -58,9 +63,7 @@ class RenderAdapter(ApiAdapter):
                     services_out.append({'nome': service.get('name', ''), 'estado': 'suspenso' if service.get('suspended') == 'suspended' else 'ativo', 'ultimo_deploy_em': service.get('updatedAt')})
                     if not sid: continue
                     try:
-                        data = self._get_json(self.base_url + f'/services/{quote(sid)}/deploys?limit=5') or []
-                        for row in data:
-                            deploy = row.get('deploy', row) if isinstance(row, dict) else {}
+                        for deploy in self._deploys(sid, 5):
                             deploys_out.append({'servico': service.get('name', ''), 'estado': deploy.get('status', 'unknown'), 'em': deploy.get('createdAt')})
                     except (PermissionError, RuntimeError):
                         deploys_erro = True
@@ -68,8 +71,8 @@ class RenderAdapter(ApiAdapter):
                         try:
                             query = urlencode({'ownerId': self.owner_id, 'resource': sid, 'limit': 5})
                             log_rows = self._get_json(self.base_url + f'/logs?{query}') or []
-                            for row in log_rows:
-                                logs.append({'hora': row.get('timestamp'), 'nivel': row.get('level', 'info').lower(), 'mensagem': self.truncar(mascarar(str(row.get('message', ''))), 160)})
+                            for row in registros(log_rows):
+                                logs.append({'hora': row.get('timestamp'), 'nivel': str(row.get('level') or 'info').lower(), 'mensagem': self.truncar(mascarar(str(row.get('message', ''))), 160)})
                         except (PermissionError, RuntimeError):
                             logs_erro = True
             return {'estado': 'aviso' if deploys_erro or logs_erro else 'ok', 'servicos': services_out, 'servicos_erro': False, 'deploys': None if deploys_erro else deploys_out[:20], 'deploys_erro': deploys_erro, 'logs': (None if logs_erro else logs) if revelado else None, 'logs_erro': logs_erro, 'logs_privados': not revelado}

@@ -8,6 +8,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from .api import ApiAdapter
+from .shapes import objeto, registros
 
 
 class GitHubAdapter(ApiAdapter):
@@ -102,7 +103,7 @@ class GitHubAdapter(ApiAdapter):
         variables = {}
         declarations = []
         for index, repo in enumerate(repos):
-            owner = repo.get('owner', {}).get('login', '')
+            owner = objeto(repo.get('owner')).get('login', '')
             name = repo.get('name', '')
             owner_key, name_key = f'owner{index}', f'name{index}'
             variables[owner_key], variables[name_key] = owner, name
@@ -142,10 +143,10 @@ class GitHubAdapter(ApiAdapter):
                 raise RuntimeError('Limite temporário da API.')
         if not isinstance(value, dict) or value.get('errors'):
             raise RuntimeError('Falha ao consultar serviço externo.')
-        return value.get('data') or {}
+        return objeto(value.get('data'))
 
     def _estado_ci(self, repo):
-        owner = repo.get('owner', {}).get('login', '')
+        owner = objeto(repo.get('owner')).get('login', '')
         name = repo.get('name', '')
         branch = repo.get('default_branch', '')
         if not owner or not name or not branch:
@@ -155,7 +156,8 @@ class GitHubAdapter(ApiAdapter):
         combined_state = 'sem'
         try:
             runs = self._get_json(f'{base}/actions/runs?branch={quote(branch, safe="")}&per_page=1') or {}
-            latest = (runs.get('workflow_runs') or [None])[0] if isinstance(runs, dict) else None
+            valid_runs = registros(objeto(runs).get('workflow_runs'))
+            latest = valid_runs[0] if valid_runs else None
             if latest:
                 status = str(latest.get('status') or '').lower()
                 conclusion = str(latest.get('conclusion') or '').lower()
@@ -193,9 +195,9 @@ class GitHubAdapter(ApiAdapter):
             prs_erro = True
         repos_out, prs_out = [], []
         for index, repo in enumerate(repos):
-            info = data.get(f'r{index}') or {}
-            pulls = info.get('pullRequests') or {}
-            nodes = pulls.get('nodes') or []
+            info = objeto(data.get(f'r{index}'))
+            pulls = objeto(info.get('pullRequests'))
+            nodes = registros(pulls.get('nodes'))
             full_name = repo.get('full_name', repo.get('name', ''))
             ci = self._estado_ci(repo)
             repos_out.append({
