@@ -58,3 +58,17 @@ def test_coletor_remoto_so_roda_com_cliente_conectado():
     collector.definir_cliente_conectado(True)
     assert wait_until(lambda: bool(calls))
     collector.parar()
+
+
+def test_timeout_nao_cria_threads_de_coleta_acumuladas():
+    started = __import__('threading').Event()
+    release = __import__('threading').Event()
+    adapter = SampleAdapter('travado', lambda: (started.set(), release.wait(1)), intervalo_s=0.01, timeout_s=0.02)
+    collector = Collector([adapter], Store())
+    collector.iniciar()
+    assert started.wait(1)
+    time.sleep(0.08)
+    calls = [thread for thread in __import__('threading').enumerate() if thread.name == 'hub-call-travado']
+    assert len(calls) == 1
+    release.set()
+    collector.parar()

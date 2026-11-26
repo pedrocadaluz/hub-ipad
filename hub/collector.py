@@ -33,16 +33,21 @@ class Collector:
             self._threads.append(thread)
             thread.start()
 
-    def parar(self, timeout: float = 2) -> None:
+    def parar(self, timeout: float | None = None) -> None:
         self._stop.set()
+        prazo = time.monotonic() + (timeout if timeout is not None else max((a.timeout_s for a in self.adapters), default=0) + 1)
         for thread in self._threads:
-            thread.join(timeout)
+            thread.join(max(0, prazo - time.monotonic()))
 
     def _loop(self, adapter) -> None:
         falhas = 0
+        call_thread = None
         while not self._stop.is_set():
             if getattr(adapter, 'remoto', False) and not self._client.is_set():
                 self._stop.wait(0.25)
+                continue
+            if call_thread is not None and call_thread.is_alive():
+                self._stop.wait(adapter.intervalo_s)
                 continue
             inicio = time.monotonic()
             result: list = []
@@ -56,7 +61,8 @@ class Collector:
                 finally:
                     done.set()
 
-            Thread(target=run, name=f'hub-call-{adapter.id}', daemon=True).start()
+            call_thread = Thread(target=run, name=f'hub-call-{adapter.id}', daemon=True)
+            call_thread.start()
             if not done.wait(adapter.timeout_s):
                 self.store.set(adapter.id, Bloco('erro', _agora(), {'mensagem': 'Tempo limite excedido'}))
                 falhas += 1
