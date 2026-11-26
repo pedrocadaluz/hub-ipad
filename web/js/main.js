@@ -3,6 +3,8 @@
  * Vanilla ES Modules, compatível com Safari 15.6 (iPadOS 15.8)
  */
 import { renderCPU, renderMemory, renderNetwork, renderDiskBattery } from './components/metric-cards.js';
+import { renderQuotaWidget } from './components/quota-widget.js';
+import { renderFocusWidget } from './components/focus-widget.js';
 
 let estadoAtual = null;
 
@@ -39,6 +41,18 @@ function atualizarInterface(dados) {
     renderNetwork(document.getElementById('card-network'), pc.internet);
     renderDiskBattery(document.getElementById('card-disk-battery'), pc.disco, pc.bateria);
   }
+
+  // 3. Faixa do Meio: Cotas e Foco
+  renderQuotaWidget(document.getElementById('card-cotas'), dados.cotas, (providerId) => {
+    console.log('Cota selecionada:', providerId);
+    if (window.abrirGlanceCota) {
+      window.abrirGlanceCota(providerId);
+    }
+  });
+
+  renderFocusWidget(document.getElementById('card-foco'), dados.foco, (revelado) => {
+    console.log('Privacidade do foco alterada:', revelado);
+  });
 }
 
 document.addEventListener('DOMContentLoaded', carregarDados);
