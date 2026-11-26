@@ -14,6 +14,11 @@ from . import demo as demo_data
 
 
 _IDS = {'cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'}
+_CONTENT_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml'}
+
+
+def tipo_conteudo(suffix):
+    return _CONTENT_TYPES.get(suffix, 'application/octet-stream')
 
 
 def ip_privado(address: str) -> bool:
@@ -194,8 +199,7 @@ def criar(config, store, demo=False, collector=None):
                 content = target.read_bytes()
             except OSError:
                 self._send(404, {'erro': 'Página não encontrada.'}); return
-            types = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2'}
-            self._send(200, content, types.get(target.suffix, 'application/octet-stream'))
+            self._send(200, content, tipo_conteudo(target.suffix))
 
         def do_PUT(self):
             nonlocal layout

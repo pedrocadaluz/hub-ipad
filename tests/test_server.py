@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from hub.server import criar
+from hub.server import tipo_conteudo
 from hub.state import Store
 
 
@@ -37,6 +38,10 @@ def test_sem_sessao_401(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_svg_tem_mime_type_de_imagem():
+    assert tipo_conteudo('.svg') == 'image/svg+xml'
 
 
 def test_token_do_qr_gera_cookie(tmp_path):
