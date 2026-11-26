@@ -126,3 +126,54 @@ Em 26/11/2026, foram aplicadas as correções da seção PRISMA do brief de inte
 3. **Caso parcial e testes em demo:**
    - O arquivo `web/demo/supabase.json` foi atualizado com o projeto `projeto-dev` contendo dados parciais (`avisos_seguranca: null`, `edge_functions: null` e métricas nulas em recursos).
    - Testes automatizados com Selenium headless validaram a alternância de projetos, o caso parcial, a mensagem de erro estruturada e o caso com todas as seções nulas, com screenshots anexadas em `docs/screenshots/`.
+
+---
+
+## 7. Correções 4 - iPad Real (F-A a F-G)
+
+Em 26/11/2026, foram implementadas as correções de front-end das seções F-A a F-G com base nos dados reais do iPad:
+
+1. **F-A. Barra de status do iPad:**
+   - Troca de `apple-mobile-web-app-status-bar-style` de `black-translucent` para `black` em `web/index.html`, garantindo que o conteúdo da página comece abaixo da barra de status nativa do iPadOS.
+   - Aplicação de `padding: env(safe-area-inset-top, 0px) 4px 0 4px` e `min-height: calc(30px + env(safe-area-inset-top, 0px))` na `.dashboard-header` em `web/css/base.css`, evitando qualquer sobreposição com o relógio e a bateria do iPad.
+
+2. **F-B. Ocupação de 100% da altura e grade de linhas sem rolagem:**
+   - Definição de `height: 100%`, `min-height: 100%` e `min-height: -webkit-fill-available` em `html`, `body` e `#app`.
+   - Conversão do `#dashboard-root` para CSS Grid com template `grid-template-rows: auto auto 1fr auto`, permitindo que a faixa do meio (`.row-middle`) absorva o espaço vertical excedente (`1fr`) tanto em 1024x768 quanto em 1024x704 (com barra de status).
+   - Validação com Selenium CDP comprovando altura visível exata sem nenhuma rolagem vertical (`scrollH == innerH`).
+
+3. **F-C. Cotas de IA com o novo contrato e glances segmentados:**
+   - Linhas do dashboard exibindo Claude Code (Sessão), Codex (Sessão) e Antigravity (Sessão, Gemini) com percentual real de consumo.
+   - Tratamento para `estado: "sem_dados"` ou `pct: null`, exibindo discretamente "indisponível" com barra vazia (0%).
+   - Linha `OUTRAS COTAS` abrindo glance via `GET /api/detalhe/cota/outras`, com mensagem "Sem outras cotas" quando não houver itens.
+   - Glances por provedor com barras segmentadas (~40 segmentos), paleta de cores específicas (Claude terracota, Codex verde, Antigravity azul-ardósia e Outras em tom neutro) e textos de reinício em pt-BR ("Redefine em 4 horas", "Redefine amanhã" e `null` formatado como "Redefinindo agora").
+   - Fixtures em `web/demo/` (`claude.json`, `codex.json`, `antigravity.json`, `outras.json` e `estado.json`) alinhadas ao contrato real.
+
+4. **F-D. Foco da semana com nova estrutura e resiliência:**
+   - Suporte ao formato `foco.valor = {titulo, semana, secoes:[{titulo, itens:[{texto, subitens[]}]}]}` e tolerância à dupla embalagem.
+   - No glance, renderização com seções individuais, itens numerados, subitens recuados e rolagem vertical suave.
+   - Caso `estado: "sem_dados"` ou sem itens exibe mensagem curta "Sem dados de foco para esta semana." tanto no cartão quanto no glance.
+
+5. **F-E. Internet com escala dinâmica e sparklines duplos:**
+   - Escala das barras calculada dinamicamente com base no maior valor observado nos últimos 60 pontos (`hist_down`, `hist_up`, taxa atual), com piso mínimo de segurança de 10 Mb/s.
+   - O sparkline renderiza duas séries simultâneas: download em verde (`var(--status-ok)`) e upload em tom secundário (`var(--text-secondary)`).
+   - Tolerância robusta a tráfego zero e arrays vazios, exibindo "↓ 0,0 Mb/s" e "↑ 0,0 Mb/s" com barras em 0% sem quebras.
+
+6. **F-F. Resumo de serviços em duas linhas sem truncamento:**
+   - Atualização de `.service-summary` com `white-space: normal`, `line-height: 1.25`, `display: -webkit-box`, `-webkit-line-clamp: 2` e `letter-spacing: 0.03em`.
+   - Textos longos como "2 SERVIÇOS NO AR · DEPLOY HÁ 35 MINUTOS" agora ocupam duas linhas de forma harmoniosa, sem estouro nem reticências cortadas.
+
+7. **F-G. Verificação visual em 1024x768 e 1024x704:**
+   - Testes automatizados executados via Edge headless nos viewports exatos 1024x768 e 1024x704.
+   - Capturas geradas e arquivadas em `docs/screenshots/`:
+     - `dashboard-1024x768-correcoes4.png`
+     - `dashboard-1024x704-status-bar.png`
+     - `glance-claude-novo-contrato.png`
+     - `glance-codex-novo-contrato.png`
+     - `glance-antigravity-novo-contrato.png`
+     - `glance-outras-novo-contrato.png`
+     - `glance-foco-secoes-rolagem.png`
+     - `edge-case-internet-zero.png`
+     - `edge-case-cotas-sem-dados.png`
+     - `edge-case-foco-sem-dados.png`
+
