@@ -16,7 +16,7 @@ class GitHubAdapter(ApiAdapter):
     ttl_repos_s = 300
 
     def __init__(self, token=None, fetch=None, sleep=None, graphql=None, preferencias_file=None, clock=None):
-        super().__init__('github', token, 60, fetch=fetch, sleep=sleep or time.sleep)
+        super().__init__('github', token, 300, fetch=fetch, sleep=sleep or time.sleep)
         self.graphql = graphql
         self.preferencias_file = Path(preferencias_file) if preferencias_file else None
         self._clock = clock or time.monotonic
@@ -98,7 +98,6 @@ class GitHubAdapter(ApiAdapter):
             declarations.extend([f'${owner_key}: String!', f'${name_key}: String!'])
             fields.append(f'''r{index}: repository(owner: ${owner_key}, name: ${name_key}) {{
                 pullRequests(states: OPEN, first: 20) {{ totalCount nodes {{ title createdAt }} }}
-                defaultBranchRef {{ target {{ ... on Commit {{ statusCheckRollup {{ state }} }} }} }}
             }}''')
         if not fields:
             return {}
@@ -134,11 +133,40 @@ class GitHubAdapter(ApiAdapter):
             raise RuntimeError('Falha ao consultar serviço externo.')
         return value.get('data') or {}
 
-    @staticmethod
-    def _estado_ci(repository_data):
-        rollup = ((repository_data.get('defaultBranchRef') or {}).get('target') or {}).get('statusCheckRollup') or {}
-        state = str(rollup.get('state') or '').upper()
-        return {'SUCCESS': 'verde', 'FAILURE': 'falhou', 'ERROR': 'falhou', 'PENDING': 'rodando', 'EXPECTED': 'rodando'}.get(state, 'sem')
+    def _estado_ci(self, repo):
+        owner = repo.get('owner', {}).get('login', '')
+        name = repo.get('name', '')
+        branch = repo.get('default_branch', '')
+        if not owner or not name or not branch:
+            return 'sem'
+        base = f'{self.base_url}/repos/{quote(owner)}/{quote(name)}'
+        workflow_state = 'sem'
+        combined_state = 'sem'
+        try:
+            runs = self._get_json(f'{base}/actions/runs?branch={quote(branch, safe="")}&per_page=1') or {}
+            latest = (runs.get('workflow_runs') or [None])[0] if isinstance(runs, dict) else None
+            if latest:
+                status = str(latest.get('status') or '').lower()
+                conclusion = str(latest.get('conclusion') or '').lower()
+                if status != 'completed':
+                    workflow_state = 'rodando' if status in ('queued', 'in_progress', 'waiting', 'pending', 'requested') else 'sem'
+                elif conclusion == 'success':
+                    workflow_state = 'verde'
+                elif conclusion in ('failure', 'cancelled', 'timed_out', 'action_required'):
+                    workflow_state = 'falhou'
+        except (PermissionError, RuntimeError):
+            pass
+        try:
+            combined = self._get_json(f'{base}/commits/{quote(branch, safe="")}/status') or {}
+            state = str(combined.get('state') or '').lower() if isinstance(combined, dict) else ''
+            combined_state = {'success': 'verde', 'failure': 'falhou', 'error': 'falhou', 'pending': 'rodando'}.get(state, 'sem')
+        except (PermissionError, RuntimeError):
+            pass
+        if 'falhou' in (workflow_state, combined_state):
+            return 'falhou'
+        if 'rodando' in (workflow_state, combined_state):
+            return 'rodando'
+        return 'verde' if workflow_state == combined_state == 'verde' else 'sem'
 
     def _detalhe_atual(self):
         repos = self._selecionados(self._repositories())
@@ -156,7 +184,7 @@ class GitHubAdapter(ApiAdapter):
                 'branch': repo.get('default_branch'),
                 'ultimo_push_em': repo.get('pushed_at'),
                 'prs_abertos': int(pulls.get('totalCount') or 0),
-                'ci': self._estado_ci(info),
+                'ci': self._estado_ci(repo),
             })
             for pr in nodes[:10]:
                 prs_out.append({'titulo': self.truncar(pr.get('title', ''), 120), 'repo': full_name, 'aberto_em': pr.get('createdAt'), 'ci': 'sem'})

@@ -50,7 +50,7 @@ As variáveis de ambiente com esses mesmos nomes substituem os valores do arquiv
 
 Permissões mínimas sugeridas:
 
-- GitHub: token fine-grained somente leitura, com Metadata read, Pull requests read, Actions read ou Checks read e Commit statuses read nos repositórios que deseja acompanhar. O Hub lista repositórios próprios com `affiliation=owner`, pagina e mantém a lista em cache por cinco minutos. A seleção de até 30 repositórios é salva fora do repositório, em `%APPDATA%\hub-ipad\preferencias.json`; sem seleção explícita, os cinco com push mais recente aparecem. PRs abertos e CI dos selecionados são consultados em um lote GraphQL.
+- GitHub: token fine-grained somente leitura, com Metadata read, Pull requests read, Actions read e Commit statuses read nos repositórios que deseja acompanhar. O Hub lista repositórios próprios com `affiliation=owner`, pagina e mantém a lista em cache por cinco minutos. A seleção de até 30 repositórios é salva fora do repositório, em `%APPDATA%\hub-ipad\preferencias.json`; sem seleção explícita, os cinco com push mais recente aparecem. PRs abertos dos selecionados são consultados em um lote GraphQL. O CI vem da execução mais recente de workflow do Actions na branch padrão e do status combinado do commit, sem consultar check-runs.
 - Render: leitura de serviços e deploys. Para abrir logs, habilite leitura de logs e informe `HUB_RENDER_OWNER_ID`.
 - Vercel: acesso de leitura a deployments. Para recursos de equipe, informe `HUB_VERCEL_TEAM_ID`.
 - Supabase: Project Settings read, Advisors read, Migrations read, Backups read, Disk Config read e Logs read para métricas. Os endpoints usados são somente GET.
