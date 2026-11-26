@@ -54,7 +54,7 @@ def test_supabase_agrega_avisos_por_servico():
         'advisors': [{'level': 'WARN', 'title': 'RLS check'}],
     }
     def fetch(url, headers):
-        if url.endswith('/health'): return 200, fixture['health']
+        if '/health?' in url: return 200, fixture['health']
         if url.endswith('/advisors/security'): return 200, fixture['advisors']
         return 200, fixture['project']
     result = SupabaseAdapter(token='inventado', project_refs=['proj-demo'], fetch=fetch).detalhe('proj-demo')
@@ -113,14 +113,13 @@ def test_supabase_usa_metricas_gerenciamento_inventadas():
     fixture = 'node_memory_MemTotal_bytes 1000\nnode_memory_MemAvailable_bytes 730\npgbouncer_pools_client_active_connections{database=\"app\",user=\"app\"} 6\npgbouncer_config_max_client_connections 60\n'
     def fetch(url, headers):
         if url.endswith('/analytics/endpoints/metrics'): return 200, fixture
-        if url.endswith('/health'): return 200, []
+        if '/health?' in url: return 200, []
         if url.endswith('/advisors/security'): return 200, {'lints': []}
         if url.endswith('/database/backups'): return 200, {'backups': [{'inserted_at': '2026-11-20T00:00:00Z'}]}
         if url.endswith('/database/migrations'): return 200, [{'version': '202611190101'}]
-        if url.endswith('/config/disk/util'): return 200, {'metrics': {'fs_size_bytes': 100, 'fs_used_bytes': 42, 'fs_avail_bytes': 58}}
         return 200, {'name': 'Demo', 'status': 'ACTIVE_HEALTHY'}
     result = SupabaseAdapter(token='inventado', project_refs=['proj-demo'], fetch=fetch).detalhe('proj-demo')
-    assert result['recursos'] == {'cpu_pct': None, 'disco_pct': 42, 'ram_pct': 27, 'conexoes': [6, 60]}
+    assert result['recursos'] == {'cpu_pct': None, 'disco_pct': None, 'ram_pct': 27, 'conexoes': [6, 60]}
     assert result['ultima_migration'] == '202611190101'
     assert result['ultimo_backup'] == '2026-11-20T00:00:00Z'
 

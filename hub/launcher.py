@@ -73,6 +73,14 @@ def endereco_qr(ip, porta, token):
     return f'http://{ip}:{porta}/?t={token}'
 
 
+def habilitar_diagnostico(adapters, data_dir, integracoes):
+    if integracoes.get('HUB_DIAGNOSTICO') != '1':
+        return
+    for adapter in adapters:
+        if hasattr(adapter, 'habilitar_diagnostico'):
+            adapter.habilitar_diagnostico(data_dir / 'diagnostico.log')
+
+
 def rede_publica_windows():
     try:
         result = subprocess.run(
@@ -176,6 +184,7 @@ def main(argv=None):
         RenderAdapter(token=secrets.get('HUB_RENDER_TOKEN'), owner_id=secrets.get('HUB_RENDER_OWNER_ID')),
         VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
         SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]
+    habilitar_diagnostico(adapters, cfg.data_dir, secrets)
     collector = None if args.demo else Collector(adapters, store)
     server = criar(cfg, store, demo=args.demo, collector=collector, qr_token_store=qr_token_store, local_ip=ip)
     try:
