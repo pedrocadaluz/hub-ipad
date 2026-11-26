@@ -50,6 +50,18 @@ def test_token_do_qr_gera_cookie(tmp_path):
         server.server_close()
 
 
+def test_raiz_sem_query_abre_index_com_sessao_valida(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        status, _, body = request(server, '/', cookie.split(';')[0])
+        assert status == 200
+        assert b'<!doctype html>' in body.lower()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_estado_demo_bate_com_contrato(tmp_path):
     server, _ = setup_server(tmp_path)
     try:

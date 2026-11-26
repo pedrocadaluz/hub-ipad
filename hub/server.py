@@ -89,7 +89,9 @@ def criar(config, store, demo=False, collector=None):
                 self._send(HTTPStatus.OK, '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Hub iPad</title><p>Conectado. Abra o painel.</p></html>', 'text/html; charset=utf-8', {'Set-Cookie': cookie})
                 return
             if parsed.path == '/' and not query:
-                self._send(HTTPStatus.UNAUTHORIZED, '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Hub iPad</title><p>Escaneie o QR code no PC.</p></html>', 'text/html; charset=utf-8')
+                if not self._autorizado():
+                    return
+                self._static('/')
                 return
             if not self._autorizado():
                 return
@@ -182,6 +184,8 @@ def criar(config, store, demo=False, collector=None):
 
         def _static(self, url_path):
             root = Path(__file__).resolve().parent.parent / 'web'
+            if not root.is_dir():
+                root = Path(__file__).resolve().parents[2] / 'frontend' / 'web'
             name = 'index.html' if url_path == '/' else url_path.lstrip('/')
             target = (root / name).resolve()
             if root.resolve() not in target.parents and target != root.resolve():
