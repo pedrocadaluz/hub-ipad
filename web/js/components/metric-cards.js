@@ -91,9 +91,22 @@ export function renderNetwork(container, net) {
   if (!container) return;
   container.innerHTML = '';
 
-  const downVal = net && net.down_mbps !== undefined ? net.down_mbps.toFixed(1).replace('.', ',') : '0,0';
-  const upVal = net && net.up_mbps !== undefined ? net.up_mbps.toFixed(1).replace('.', ',') : '0,0';
-  const hist = (net && net.hist_down) || [10, 12, 14, 18, 16, 17, 18.4];
+  const downNum = (net && net.down_mbps !== undefined && net.down_mbps !== null) ? Number(net.down_mbps) : 0;
+  const upNum = (net && net.up_mbps !== undefined && net.up_mbps !== null) ? Number(net.up_mbps) : 0;
+
+  const downVal = downNum.toFixed(1).replace('.', ',');
+  const upVal = upNum.toFixed(1).replace('.', ',');
+
+  const histDown = (net && Array.isArray(net.hist_down)) ? net.hist_down : [];
+  const histUp = (net && Array.isArray(net.hist_up)) ? net.hist_up : [];
+
+  // Escala relativa ao maior valor dos últimos 60 pontos (mínimo de escala 10 Mb/s)
+  const todosPontos = [...histDown, ...histUp, downNum, upNum];
+  const maxPonto = todosPontos.length > 0 ? Math.max(...todosPontos) : 0;
+  const escalaMax = Math.max(10, maxPonto);
+
+  const pctDown = Math.min(100, Math.max(0, (downNum / escalaMax) * 100));
+  const pctUp = Math.min(100, Math.max(0, (upNum / escalaMax) * 100));
 
   const title = document.createElement('div');
   title.className = 'card-title';
@@ -110,7 +123,7 @@ export function renderNetwork(container, net) {
   headerDown.className = 'net-header tabular-nums';
   headerDown.textContent = `↓ ${downVal} Mb/s`;
   rowDown.appendChild(headerDown);
-  const barDown = ProgressBar(Math.min(100, (net.down_mbps / 50) * 100 || 36), 'var(--status-ok)', { height: 4 });
+  const barDown = ProgressBar(pctDown, 'var(--status-ok)', { height: 4 });
   rowDown.appendChild(barDown);
   rates.appendChild(rowDown);
 
@@ -121,7 +134,7 @@ export function renderNetwork(container, net) {
   headerUp.className = 'net-header tabular-nums';
   headerUp.textContent = `↑ ${upVal} Mb/s`;
   rowUp.appendChild(headerUp);
-  const barUp = ProgressBar(Math.min(100, (net.up_mbps / 20) * 100 || 20), 'var(--status-ok)', { height: 4 });
+  const barUp = ProgressBar(pctUp, 'var(--status-ok)', { height: 4 });
   rowUp.appendChild(barUp);
   rates.appendChild(rowUp);
 
@@ -129,7 +142,15 @@ export function renderNetwork(container, net) {
 
   const sparkWrap = document.createElement('div');
   sparkWrap.className = 'metric-sparkline';
-  const spark = Sparkline(hist, 'var(--status-ok)', { height: 18, min: 0, max: 30 });
+  const spark = Sparkline([], 'var(--status-ok)', {
+    height: 18,
+    min: 0,
+    max: escalaMax,
+    series: [
+      { valores: histDown, cor: 'var(--status-ok)', strokeWidth: '1.5' },
+      { valores: histUp, cor: 'var(--text-secondary)', strokeWidth: '1.2', opacity: 0.85 }
+    ]
+  });
   sparkWrap.appendChild(spark);
   container.appendChild(sparkWrap);
 }

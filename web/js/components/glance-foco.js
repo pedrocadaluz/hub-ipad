@@ -21,7 +21,7 @@ function createFocusIcon() {
 
 export async function abrirGlanceFoco(focoData) {
   let data = focoData;
-  if (!data || !data.valor) {
+  if (!data || (!data.valor && data.estado !== 'sem_dados')) {
     try {
       const res = await buscarEstado();
       if (res && res.sucesso && res.dados && res.dados.foco) {
@@ -36,14 +36,17 @@ export async function abrirGlanceFoco(focoData) {
   const scrollWrap = document.createElement('div');
   scrollWrap.className = 'glance-foco-scroll';
 
-  const valor = (data && data.valor) ? data.valor : {};
+  let valor = (data && data.valor) ? data.valor : {};
+  if (valor && valor.valor) {
+    valor = valor.valor;
+  }
   const secoes = valor.secoes || [];
   const semana = valor.semana || '';
 
-  if (data && data.estado === 'sem_dados') {
+  if (data && (data.estado === 'sem_dados' || (secoes.length === 0 && (!valor.itens || valor.itens.length === 0)))) {
     const emptyNotice = document.createElement('div');
     emptyNotice.className = 'glance-foco-empty';
-    emptyNotice.textContent = 'Arquivo de foco não encontrado ou sem dados para esta semana.';
+    emptyNotice.textContent = 'Sem dados de foco para esta semana.';
     scrollWrap.appendChild(emptyNotice);
   } else if (secoes.length > 0) {
     secoes.forEach((secao) => {

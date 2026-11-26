@@ -13,8 +13,11 @@ export function renderFocusWidget(container, focoData, onOpenGlance) {
   container.setAttribute('tabindex', '0');
   container.setAttribute('aria-label', 'Abrir foco da semana');
 
-  const valor = (focoData && focoData.valor) ? focoData.valor : {};
-  const semana = valor.semana || '09/11 a 15/11';
+  let valor = (focoData && focoData.valor) ? focoData.valor : {};
+  if (valor && valor.valor) valor = valor.valor;
+
+  const isSemDados = focoData && focoData.estado === 'sem_dados';
+  const semana = isSemDados ? 'indisponível' : (valor.semana || '09/11 a 15/11');
 
   const content = document.createElement('div');
   content.className = 'foco-compact-content';
@@ -29,6 +32,9 @@ export function renderFocusWidget(container, focoData, onOpenGlance) {
   const semanaSpan = document.createElement('div');
   semanaSpan.className = 'foco-compact-semana';
   semanaSpan.textContent = semana;
+  if (isSemDados) {
+    semanaSpan.style.color = 'var(--text-secondary)';
+  }
 
   textGroup.appendChild(title);
   textGroup.appendChild(semanaSpan);
