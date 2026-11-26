@@ -7,19 +7,43 @@ function createGitHubIcon() {
   svg.setAttribute('width', '24');
   svg.setAttribute('height', '24');
   svg.style.fill = 'currentColor';
-  svg.innerHTML = `
-    <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-  `;
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('fill-rule', 'evenodd');
+  path.setAttribute('clip-rule', 'evenodd');
+  path.setAttribute('d', 'M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z');
+  svg.appendChild(path);
   return svg;
 }
 
 function createLockIcon() {
-  return `
-    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display: inline-block; vertical-align: middle; color: var(--text-secondary); margin-left: 6px;">
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-      <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-    </svg>
-  `;
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '12');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.style.display = 'inline-block';
+  svg.style.verticalAlign = 'middle';
+  svg.style.color = 'var(--text-secondary)';
+  svg.style.marginLeft = '6px';
+
+  const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+  rect.setAttribute('x', '3');
+  rect.setAttribute('y', '11');
+  rect.setAttribute('width', '18');
+  rect.setAttribute('height', '11');
+  rect.setAttribute('rx', '2');
+  rect.setAttribute('ry', '2');
+
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M7 11V7a5 5 0 0 1 10 0v4');
+
+  svg.appendChild(rect);
+  svg.appendChild(path);
+  return svg;
 }
 
 export async function abrirGlanceGitHub() {
@@ -63,15 +87,13 @@ export async function abrirGlanceGitHub() {
     table.className = 'glance-table';
 
     const thead = document.createElement('thead');
-    thead.innerHTML = `
-      <tr>
-        <th>Repositório</th>
-        <th>Branch</th>
-        <th>Último push</th>
-        <th>PRs</th>
-        <th>CI</th>
-      </tr>
-    `;
+    const theadTr = document.createElement('tr');
+    ['Repositório', 'Branch', 'Último push', 'PRs', 'CI'].forEach(thText => {
+      const th = document.createElement('th');
+      th.textContent = thText;
+      theadTr.appendChild(th);
+    });
+    thead.appendChild(theadTr);
     table.appendChild(thead);
 
     const tbody = document.createElement('tbody');
@@ -190,34 +212,55 @@ export async function abrirGlanceGitHub() {
     const LIMITE_SELECAO = allReposData.limite_selecao || 30;
     let selectedSet = new Set();
 
-    // Inicializa seleção a partir dos dados retornados
     (allReposData.repos || []).forEach(r => {
       if (r.selecionado) {
         selectedSet.add(r.nome);
       }
     });
 
-    // Se nenhum estiver marcado, adota padrão: até 5 repositórios mais recentes
     if (selectedSet.size === 0 && (allReposData.repos || []).length > 0) {
       allReposData.repos.slice(0, 5).forEach(r => selectedSet.add(r.nome));
     }
 
-    // Função para renderizar a tabela com os repositórios selecionados
+    // Render seguro da tabela (sem innerHTML com dados de API)
     function renderTable(repos) {
       tbody.innerHTML = '';
       if (!repos || repos.length === 0) {
         const emptyTr = document.createElement('tr');
-        emptyTr.innerHTML = `
-          <td colspan="5" style="text-align: center; color: var(--text-secondary); padding: 32px 10px;">
-            Nenhum repositório selecionado. Toque em <strong>SELECIONAR REPOSITÓRIOS</strong> para escolher.
-          </td>
-        `;
+        const emptyTd = document.createElement('td');
+        emptyTd.colSpan = 5;
+        emptyTd.style.textAlign = 'center';
+        emptyTd.style.color = 'var(--text-secondary)';
+        emptyTd.style.padding = '32px 10px';
+        emptyTd.textContent = 'Nenhum repositório selecionado. Toque em SELECIONAR REPOSITÓRIOS para escolher.';
+        emptyTr.appendChild(emptyTd);
         tbody.appendChild(emptyTr);
         return;
       }
 
       repos.forEach(r => {
         const tr = document.createElement('tr');
+
+        const tdNome = document.createElement('td');
+        tdNome.style.fontWeight = '500';
+        tdNome.textContent = r.nome || '';
+
+        const tdBranch = document.createElement('td');
+        const branchBadge = document.createElement('span');
+        branchBadge.className = 'glance-badge-branch';
+        branchBadge.textContent = r.branch || 'main';
+        tdBranch.appendChild(branchBadge);
+
+        const tdPush = document.createElement('td');
+        tdPush.style.color = 'var(--text-secondary)';
+        tdPush.style.fontSize = '12px';
+        tdPush.textContent = r.ultimo_push_em || '';
+
+        const prsQtd = r.prs_abertos !== undefined ? r.prs_abertos : 0;
+        const tdPrs = document.createElement('td');
+        tdPrs.className = 'tabular-nums';
+        tdPrs.style.fontSize = '12px';
+        tdPrs.textContent = `${prsQtd} PR${prsQtd === 1 ? '' : 's'}`;
 
         let ciDotClass = 'status-dot';
         let ciText = r.ci || 'verde';
@@ -227,25 +270,34 @@ export async function abrirGlanceGitHub() {
           ciDotClass = 'status-dot warn';
         }
 
-        const prsQtd = r.prs_abertos !== undefined ? r.prs_abertos : 0;
+        const tdCi = document.createElement('td');
+        const ciWrap = document.createElement('span');
+        ciWrap.style.display = 'inline-flex';
+        ciWrap.style.alignItems = 'center';
+        ciWrap.style.gap = '6px';
+        ciWrap.style.fontSize = '12px';
 
-        tr.innerHTML = `
-          <td style="font-weight: 500;">${r.nome}</td>
-          <td><span class="glance-badge-branch">${r.branch || 'main'}</span></td>
-          <td style="color: var(--text-secondary); font-size: 12px;">${r.ultimo_push_em || ''}</td>
-          <td class="tabular-nums" style="font-size: 12px;">${prsQtd} PR${prsQtd === 1 ? '' : 's'}</td>
-          <td>
-            <span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px;">
-              <span class="${ciDotClass}"></span>
-              <span>${ciText}</span>
-            </span>
-          </td>
-        `;
+        const ciDot = document.createElement('span');
+        ciDot.className = ciDotClass;
+
+        const ciSpan = document.createElement('span');
+        ciSpan.textContent = ciText;
+
+        ciWrap.appendChild(ciDot);
+        ciWrap.appendChild(ciSpan);
+        tdCi.appendChild(ciWrap);
+
+        tr.appendChild(tdNome);
+        tr.appendChild(tdBranch);
+        tr.appendChild(tdPush);
+        tr.appendChild(tdPrs);
+        tr.appendChild(tdCi);
+
         tbody.appendChild(tr);
       });
     }
 
-    // Função para renderizar lista de PRs abertos
+    // Render seguro da lista de PRs abertos
     function renderPrs(prs) {
       prsList.innerHTML = '';
       if (!prs || prs.length === 0) {
@@ -262,19 +314,36 @@ export async function abrirGlanceGitHub() {
         const item = document.createElement('div');
         item.className = 'glance-pr-item';
 
+        const titleDiv = document.createElement('div');
+        titleDiv.className = 'glance-pr-title';
+        titleDiv.textContent = p.titulo || '';
+
+        const metaDiv = document.createElement('div');
+        metaDiv.className = 'glance-pr-meta';
+
         let ciClass = 'status-dot';
         if (p.ci === 'falhou') ciClass = 'status-dot error';
         else if (p.ci === 'rodando') ciClass = 'status-dot warn';
 
-        item.innerHTML = `
-          <div class="glance-pr-title">${p.titulo}</div>
-          <div class="glance-pr-meta">
-            <span class="${ciClass}"></span>
-            <span>${p.repo}</span>
-            <span>·</span>
-            <span>${p.aberto_em}</span>
-          </div>
-        `;
+        const ciDot = document.createElement('span');
+        ciDot.className = ciClass;
+
+        const repoSpan = document.createElement('span');
+        repoSpan.textContent = p.repo || '';
+
+        const sepSpan = document.createElement('span');
+        sepSpan.textContent = '·';
+
+        const dateSpan = document.createElement('span');
+        dateSpan.textContent = p.aberto_em || '';
+
+        metaDiv.appendChild(ciDot);
+        metaDiv.appendChild(repoSpan);
+        metaDiv.appendChild(sepSpan);
+        metaDiv.appendChild(dateSpan);
+
+        item.appendChild(titleDiv);
+        item.appendChild(metaDiv);
         prsList.appendChild(item);
       });
     }
@@ -283,7 +352,6 @@ export async function abrirGlanceGitHub() {
     renderTable(serviceData.repos || []);
     renderPrs(serviceData.prs || []);
 
-    // Atualiza contador e alerta de limite
     function updateCounter() {
       const total = (allReposData.repos || []).length;
       counterSpan.textContent = `${selectedSet.size} de ${total} selecionados`;
@@ -296,7 +364,6 @@ export async function abrirGlanceGitHub() {
       }
     }
 
-    // Renderiza itens da lista de seleção
     function renderSelectorItems() {
       repoListWrap.innerHTML = '';
       const filter = (searchInput.value || '').trim().toLowerCase();
@@ -325,7 +392,6 @@ export async function abrirGlanceGitHub() {
         checkbox.className = 'glance-repo-checkbox';
         checkbox.checked = isSelected;
 
-        // Desabilita novas marcações se atingiu o limite
         if (!isSelected && selectedSet.size >= LIMITE_SELECAO) {
           checkbox.disabled = true;
           itemLabel.classList.add('is-disabled');
@@ -359,9 +425,7 @@ export async function abrirGlanceGitHub() {
         nameRow.appendChild(nameSpan);
 
         if (r.privado) {
-          const lockSpan = document.createElement('span');
-          lockSpan.innerHTML = createLockIcon();
-          nameRow.appendChild(lockSpan);
+          nameRow.appendChild(createLockIcon());
 
           const privBadge = document.createElement('span');
           privBadge.className = 'glance-repo-priv-badge';
@@ -382,7 +446,6 @@ export async function abrirGlanceGitHub() {
       });
     }
 
-    // Eventos do seletor
     let initialSelectedState = new Set(selectedSet);
 
     btnAbrirSeletor.addEventListener('click', () => {
@@ -434,7 +497,6 @@ export async function abrirGlanceGitHub() {
       btnConcluir.disabled = true;
       btnConcluir.textContent = 'Salvando...';
 
-      // Se nenhum repositório for selecionado, usa os 5 primeiros
       if (selectedSet.size === 0 && (allReposData.repos || []).length > 0) {
         allReposData.repos.slice(0, 5).forEach(r => selectedSet.add(r.nome));
       }
@@ -442,12 +504,10 @@ export async function abrirGlanceGitHub() {
       const listaSelecionada = Array.from(selectedSet);
       await salvarSelecaoRepositoriosGitHub(listaSelecionada);
 
-      // Atualiza marcas no conjunto allReposData
       (allReposData.repos || []).forEach(r => {
         r.selecionado = selectedSet.has(r.nome);
       });
 
-      // Recarrega dados atualizados do serviço
       try {
         serviceData = await buscarDetalheServico('github');
         renderTable(serviceData.repos || []);

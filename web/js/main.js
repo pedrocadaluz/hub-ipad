@@ -38,18 +38,51 @@ export function mostrarSessaoExpirada(mostrar = true) {
       overlay = document.createElement('div');
       overlay.id = 'session-expired-overlay';
       overlay.className = 'session-expired-overlay';
-      overlay.innerHTML = `
-        <div class="session-expired-card">
-          <div class="session-expired-icon">
-            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-            </svg>
-          </div>
-          <div class="session-expired-title">Sessão expirada</div>
-          <div class="session-expired-desc">Escaneie o QR code no PC de novo.</div>
-        </div>
-      `;
+
+      const card = document.createElement('div');
+      card.className = 'session-expired-card';
+
+      const iconDiv = document.createElement('div');
+      iconDiv.className = 'session-expired-icon';
+
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '28');
+      svg.setAttribute('height', '28');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+
+      const rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+      rect.setAttribute('x', '3');
+      rect.setAttribute('y', '11');
+      rect.setAttribute('width', '18');
+      rect.setAttribute('height', '11');
+      rect.setAttribute('rx', '2');
+      rect.setAttribute('ry', '2');
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M7 11V7a5 5 0 0 1 10 0v4');
+
+      svg.appendChild(rect);
+      svg.appendChild(path);
+      iconDiv.appendChild(svg);
+
+      const title = document.createElement('div');
+      title.className = 'session-expired-title';
+      title.textContent = 'Sessão expirada';
+
+      const desc = document.createElement('div');
+      desc.className = 'session-expired-desc';
+      desc.textContent = 'Escaneie o QR code no PC de novo.';
+
+      card.appendChild(iconDiv);
+      card.appendChild(title);
+      card.appendChild(desc);
+      overlay.appendChild(card);
+
       const app = document.getElementById('app');
       if (app) app.appendChild(overlay);
     }

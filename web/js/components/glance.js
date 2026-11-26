@@ -1,9 +1,12 @@
 /**
  * Glance Core Controller
  * Abre painel flutuante (~84% x 88%) sobre dashboard escurecido com um único botão X fora.
+ * Inclui captura e contenção de foco (focus trap), acessibilidade com role="dialog" e aria-modal="true",
+ * fechamento por tecla Esc e devolução de foco ao elemento chamador.
  */
 
 let glanceAtivo = null;
+let elementoAnterior = null;
 
 export function initGlance() {
   const overlay = document.getElementById('glance-overlay');
@@ -18,8 +21,43 @@ export function initGlance() {
   }
 
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && glanceAtivo) {
+    if (!glanceAtivo) return;
+
+    if (e.key === 'Escape') {
+      e.preventDefault();
       fecharGlance();
+      return;
+    }
+
+    // Prender foco no diálogo (Tab trap)
+    if (e.key === 'Tab') {
+      const panel = document.getElementById('glance-panel');
+      if (!panel || !overlay || !overlay.classList.contains('is-open')) return;
+
+      const focusables = [
+        closeBtn,
+        ...Array.from(panel.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'))
+      ].filter(el => el && !el.disabled && el.offsetParent !== null);
+
+      if (focusables.length === 0) {
+        e.preventDefault();
+        return;
+      }
+
+      const firstEl = focusables[0];
+      const lastEl = focusables[focusables.length - 1];
+
+      if (e.shiftKey) {
+        if (document.activeElement === firstEl) {
+          e.preventDefault();
+          lastEl.focus();
+        }
+      } else {
+        if (document.activeElement === lastEl) {
+          e.preventDefault();
+          firstEl.focus();
+        }
+      }
     }
   });
 }
@@ -31,7 +69,12 @@ export function abrirGlance({ titulo, subtitulo, iconeSvg, status, conteudoEl })
 
   if (!overlay || !panel) return;
 
+  // Guarda elemento focado anteriormente para devolução de foco no fechamento
+  elementoAnterior = document.activeElement;
+
   panel.innerHTML = '';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-modal', 'true');
 
   // Cabeçalho do glance
   const header = document.createElement('header');
@@ -52,6 +95,7 @@ export function abrirGlance({ titulo, subtitulo, iconeSvg, status, conteudoEl })
 
   const titleEl = document.createElement('div');
   titleEl.className = 'glance-title';
+  titleEl.id = 'glance-dialog-title';
   titleEl.textContent = titulo;
 
   if (status) {
@@ -73,6 +117,7 @@ export function abrirGlance({ titulo, subtitulo, iconeSvg, status, conteudoEl })
   left.appendChild(titles);
   header.appendChild(left);
   panel.appendChild(header);
+  panel.setAttribute('aria-labelledby', 'glance-dialog-title');
 
   // Conteúdo específico
   const contentWrap = document.createElement('div');
@@ -90,6 +135,12 @@ export function abrirGlance({ titulo, subtitulo, iconeSvg, status, conteudoEl })
   }
 
   glanceAtivo = titulo;
+
+  // Move o foco para dentro do modal
+  setTimeout(() => {
+    const closeBtn = document.getElementById('glance-close-btn');
+    if (closeBtn) closeBtn.focus();
+  }, 40);
 }
 
 export function fecharGlance() {
@@ -110,4 +161,10 @@ export function fecharGlance() {
   });
 
   glanceAtivo = null;
+
+  // Devolve o foco ao elemento que acionou a abertura do modal
+  if (elementoAnterior && typeof elementoAnterior.focus === 'function') {
+    elementoAnterior.focus();
+  }
+  elementoAnterior = null;
 }

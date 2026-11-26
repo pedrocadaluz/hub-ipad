@@ -352,7 +352,7 @@ html, body {
    ========================================================================== */
 .row-middle {
   display: grid;
-  grid-template-columns: 3fr 1fr;
+  grid-template-columns: 1.35fr 1fr;
   gap: var(--gap-grid);
   flex: 1;
   min-height: 0;
@@ -497,14 +497,25 @@ html, body {
 
 /* Painel Foco da Semana (Compacto no Dashboard) */
 .card-foco {
-  padding: 18px 20px;
+  padding: 18px 24px;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: center;
   cursor: pointer;
-  transition: background-color 150ms ease, border-color 150ms ease;
+  outline: none !important;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card-foco:focus,
+.card-foco:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border-color: var(--border-light);
 }
 
 .card-foco:hover {
@@ -514,14 +525,21 @@ html, body {
 
 .card-foco:active {
   border-color: var(--accent-orange);
+  background-color: rgba(232, 131, 58, 0.04);
+  transform: scale(0.995);
 }
 
-.foco-compact-body {
+.foco-compact-content {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: auto;
-  margin-bottom: auto;
+  width: 100%;
+}
+
+.foco-compact-text-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .foco-compact-semana {
@@ -531,7 +549,7 @@ html, body {
 }
 
 .foco-compact-arrow {
-  font-size: 20px;
+  font-size: 24px;
   color: var(--text-secondary);
   transition: transform 150ms ease, color 150ms ease;
   line-height: 1;

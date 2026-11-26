@@ -85,3 +85,28 @@ Durante a integração em F6 com o servidor local (`python -m hub.launcher --dem
 2. **Caracteres de acentuação corrompidos:** Em `hub/server.py`, strings estáticas como `'Janela de sess?o'` e `'Falha ao consultar o servi?o.'` contêm pontos de interrogação no lugar de caracteres acentuados.
 3. **Resumo de serviços no `demo_estado()`:** O arquivo `hub/demo.py` retorna os quatro serviços com status `sem_dados` e resumo `'SEM DADOS'` por padrão. O front-end exibiu o estado corretamente, e possui fallback enriquecido em `web/demo/estado.json` para demonstração visual completa.
 4. **Logs privados e listas vazias em Vercel e Render no demo do backend:** Em `hub/demo.py`, `deploys` de Vercel e `logs` de Render retornam vazios/nulos por padrão. O front-end possui dados complementares em `web/demo/`.
+
+---
+
+## 5. Correções de Revisão de Código e Segurança (Revisão 2 - Prumo)
+
+Em 26/11/2026, foram aplicadas as correções de front-end apontadas pela revisão de código do Prumo:
+
+1. **[CRÍTICO] Eliminação de XSS com interpolação via `innerHTML`:**
+   - Todos os arquivos de visualização de dados (`glance-github.js`, `glance-render.js`, `glance-vercel.js`, `glance-supabase.js` e `main.js`) foram refatorados para construir nós via `document.createElement` e atribuir dados textuais estritamente via `.textContent`.
+   - Nomes de repositórios, mensagens de commit, títulos de pull requests, mensagens de build/deploy e logs são tratados exclusivamente como strings puras, eliminando qualquer superfície de injeção de HTML.
+2. **[IMPORTANTE] Modo Demo estrito via `?demo=1`:**
+   - O front-end em `api.js` agora só recorre aos fixtures de `web/demo/` se a URL contiver explicitamente o parâmetro `?demo=1`.
+   - Em chamadas à API real sem o parâmetro demo, qualquer falha de rede/servidor altera o status do cabeçalho para `RECONECTANDO` e status 401 exibe a tela de `Sessão expirada`, sem fallback silencioso para dados demo.
+3. **[IMPORTANTE] Remoção de `localStorage` com nomes de repositórios:**
+   - Em `api.js`, foi removida toda gravação ou leitura de nomes de repositórios (públicos ou privados) em `localStorage`. A seleção de repositórios persiste exclusivamente via API do backend (`/api/github/selecao`).
+4. **[IMPORTANTE] Logs privados e botão de revelação em Render e Vercel:**
+   - Em `glance-render.js` e `glance-vercel.js`, quando a propriedade `logs` for nula ou privada, é exibido o card de segurança com ícone de cadeado e botão `Revelar logs` chamando `PUT /api/privacidade {"logs":true}`. Logs fictícios foram completamente removidos; apenas logs reais retornados pela API são renderizados.
+5. **[IMPORTANTE] Acessibilidade e Focus Trap nos Glances:**
+   - Em `glance.js`, foram adicionados os atributos `role="dialog"`, `aria-modal="true"` e `aria-labelledby="glance-dialog-title"`.
+   - Implementado aprisionamento de foco (*focus trap*) cíclico para navegação via Tab e Shift+Tab dentro do diálogo ativo. Ao fechar com Esc ou pelo botão (X), o foco é devolvido ao elemento acionador do dashboard.
+6. **[MENOR] Ajuste do token de trilha de barras:**
+   - Em `tokens.css`, o valor de `--track-bar` foi ajustado de `#38322D` para `#403934` conforme a especificação.
+7. **Ajustes de UI / Feedback do Pedro:**
+   - Cartão `FOCO DA SEMANA`: anel de foco padrão do navegador removido com `outline: none`, adicionado feedback sutil de toque ao pressionar, e harmonizada a hierarquia visual com título no topo, semana abaixo do título e seta no canto alinhada verticalmente.
+   - Proporção da faixa do meio: grade de `.row-middle` ajustada de `3fr 1fr` para `1.35fr 1fr`, tornando o bloco de cotas mais compacto e o foco mais equilibrado, eliminando espaços vazios.

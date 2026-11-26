@@ -7,10 +7,10 @@ function createSupabaseIcon() {
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('width', '24');
   svg.setAttribute('height', '24');
-  svg.style.fill = 'currentColor';
-  svg.innerHTML = `
-    <path d="M12.9 2.1c-.5-.4-1.3-.1-1.4.6l-2.6 10c-.1.4.2.8.6.8h6.2c.6 0 .9.7.5 1.1l-7.7 8.1c-.6.6-1.5-.1-1.1-.9l3.3-8.8c.1-.4-.2-.8-.6-.8H4.6c-.6 0-.9-.7-.5-1.1l8.3-9z"/>
-  `;
+  svg.setAttribute('fill', 'currentColor');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', 'M12.9 2.1c-.5-.4-1.3-.1-1.4.6l-2.6 10c-.1.4.2.8.6.8h6.2c.6 0 .9.7.5 1.1l-7.7 8.1c-.6.6-1.5-.1-1.1-.9l3.3-8.8c.1-.4-.2-.8-.6-.8H4.6c-.6 0-.9-.7-.5-1.1l8.3-9z');
+  svg.appendChild(path);
   return svg;
 }
 
@@ -37,30 +37,70 @@ function renderSupabaseBody(container, data) {
   let backupClass = data.ultimo_backup ? 'status-dot' : 'status-dot warn';
   let backupColor = data.ultimo_backup ? 'var(--text-primary)' : 'var(--status-warn)';
 
-  tilesRow.innerHTML = `
-    <div class="supabase-tile">
-      <span class="supabase-tile-label">STATUS</span>
-      <div class="supabase-tile-val">
-        <span class="${statusClass}"></span>
-        <span>${statusText}</span>
-      </div>
-    </div>
-    <div class="supabase-tile">
-      <span class="supabase-tile-label">COMPUTE</span>
-      <div class="supabase-tile-val">${data.compute || 'NANO'}</div>
-    </div>
-    <div class="supabase-tile">
-      <span class="supabase-tile-label">ÚLTIMA MIGRATION</span>
-      <div class="supabase-tile-val tabular-nums" style="font-size: 12px;">${migracaoFormatada}</div>
-    </div>
-    <div class="supabase-tile">
-      <span class="supabase-tile-label">ÚLTIMO BACKUP</span>
-      <div class="supabase-tile-val">
-        <span class="${backupClass}"></span>
-        <span style="color: ${backupColor};">${backupText}</span>
-      </div>
-    </div>
-  `;
+  // Tile 1: Status
+  const tile1 = document.createElement('div');
+  tile1.className = 'supabase-tile';
+  const label1 = document.createElement('span');
+  label1.className = 'supabase-tile-label';
+  label1.textContent = 'STATUS';
+  const val1 = document.createElement('div');
+  val1.className = 'supabase-tile-val';
+  const dot1 = document.createElement('span');
+  dot1.className = statusClass;
+  const txt1 = document.createElement('span');
+  txt1.textContent = statusText;
+  val1.appendChild(dot1);
+  val1.appendChild(txt1);
+  tile1.appendChild(label1);
+  tile1.appendChild(val1);
+
+  // Tile 2: Compute
+  const tile2 = document.createElement('div');
+  tile2.className = 'supabase-tile';
+  const label2 = document.createElement('span');
+  label2.className = 'supabase-tile-label';
+  label2.textContent = 'COMPUTE';
+  const val2 = document.createElement('div');
+  val2.className = 'supabase-tile-val';
+  val2.textContent = data.compute || 'NANO';
+  tile2.appendChild(label2);
+  tile2.appendChild(val2);
+
+  // Tile 3: Última Migration
+  const tile3 = document.createElement('div');
+  tile3.className = 'supabase-tile';
+  const label3 = document.createElement('span');
+  label3.className = 'supabase-tile-label';
+  label3.textContent = 'ÚLTIMA MIGRATION';
+  const val3 = document.createElement('div');
+  val3.className = 'supabase-tile-val tabular-nums';
+  val3.style.fontSize = '12px';
+  val3.textContent = migracaoFormatada;
+  tile3.appendChild(label3);
+  tile3.appendChild(val3);
+
+  // Tile 4: Último Backup
+  const tile4 = document.createElement('div');
+  tile4.className = 'supabase-tile';
+  const label4 = document.createElement('span');
+  label4.className = 'supabase-tile-label';
+  label4.textContent = 'ÚLTIMO BACKUP';
+  const val4 = document.createElement('div');
+  val4.className = 'supabase-tile-val';
+  const dot4 = document.createElement('span');
+  dot4.className = backupClass;
+  const txt4 = document.createElement('span');
+  txt4.style.color = backupColor;
+  txt4.textContent = backupText;
+  val4.appendChild(dot4);
+  val4.appendChild(txt4);
+  tile4.appendChild(label4);
+  tile4.appendChild(val4);
+
+  tilesRow.appendChild(tile1);
+  tilesRow.appendChild(tile2);
+  tilesRow.appendChild(tile3);
+  tilesRow.appendChild(tile4);
   container.appendChild(tilesRow);
 
   // Linha de recursos
@@ -94,22 +134,55 @@ function renderSupabaseBody(container, data) {
 
     const counters = document.createElement('div');
     counters.className = 'supabase-counters';
-    counters.innerHTML = `
-      <div class="supabase-counter-row">
-        <span style="display: flex; align-items: center; gap: 6px; color: var(--text-secondary);">
-          <span class="status-dot warn" style="width: 6px; height: 6px;"></span>
-          <span>AVISOS</span>
-        </span>
-        <span class="tabular-nums" style="font-weight: 500;">${sInfo.avisos || 0}</span>
-      </div>
-      <div class="supabase-counter-row">
-        <span style="display: flex; align-items: center; gap: 6px; color: var(--text-secondary);">
-          <span class="status-dot error" style="width: 6px; height: 6px;"></span>
-          <span>ERROS</span>
-        </span>
-        <span class="tabular-nums" style="font-weight: 500;">${sInfo.erros || 0}</span>
-      </div>
-    `;
+
+    // Linha avisos
+    const rowAvisos = document.createElement('div');
+    rowAvisos.className = 'supabase-counter-row';
+    const leftAvisos = document.createElement('span');
+    leftAvisos.style.display = 'flex';
+    leftAvisos.style.alignItems = 'center';
+    leftAvisos.style.gap = '6px';
+    leftAvisos.style.color = 'var(--text-secondary)';
+    const dotAvisos = document.createElement('span');
+    dotAvisos.className = 'status-dot warn';
+    dotAvisos.style.width = '6px';
+    dotAvisos.style.height = '6px';
+    const txtAvisos = document.createElement('span');
+    txtAvisos.textContent = 'AVISOS';
+    leftAvisos.appendChild(dotAvisos);
+    leftAvisos.appendChild(txtAvisos);
+    const countAvisos = document.createElement('span');
+    countAvisos.className = 'tabular-nums';
+    countAvisos.style.fontWeight = '500';
+    countAvisos.textContent = sInfo.avisos || 0;
+    rowAvisos.appendChild(leftAvisos);
+    rowAvisos.appendChild(countAvisos);
+
+    // Linha erros
+    const rowErros = document.createElement('div');
+    rowErros.className = 'supabase-counter-row';
+    const leftErros = document.createElement('span');
+    leftErros.style.display = 'flex';
+    leftErros.style.alignItems = 'center';
+    leftErros.style.gap = '6px';
+    leftErros.style.color = 'var(--text-secondary)';
+    const dotErros = document.createElement('span');
+    dotErros.className = 'status-dot error';
+    dotErros.style.width = '6px';
+    dotErros.style.height = '6px';
+    const txtErros = document.createElement('span');
+    txtErros.textContent = 'ERROS';
+    leftErros.appendChild(dotErros);
+    leftErros.appendChild(txtErros);
+    const countErros = document.createElement('span');
+    countErros.className = 'tabular-nums';
+    countErros.style.fontWeight = '500';
+    countErros.textContent = sInfo.erros || 0;
+    rowErros.appendChild(leftErros);
+    rowErros.appendChild(countErros);
+
+    counters.appendChild(rowAvisos);
+    counters.appendChild(rowErros);
     tile.appendChild(counters);
 
     const subLabel = document.createElement('div');
@@ -154,15 +227,39 @@ function renderSupabaseBody(container, data) {
   const avisosSeg = data.avisos_seguranca || [{ mensagem: 'Proteção contra senhas vazadas desativada' }];
   const priMsg = avisosSeg[0] ? avisosSeg[0].mensagem : 'Nenhum aviso de segurança';
 
-  secCard.innerHTML = `
-    <div class="supabase-security-text">
-      <span class="status-dot ${data.status === 'aviso' ? 'warn' : ''}"></span>
-      <span style="font-size: 11px; letter-spacing: 0.1em; color: var(--text-secondary); text-transform: uppercase;">AVISOS DE SEGURANÇA · ${avisosSeg.length}</span>
-      <span style="color: var(--text-secondary);">·</span>
-      <span style="font-size: 13px; color: var(--text-primary);">${priMsg}</span>
-    </div>
-    <div class="supabase-chip">Últimos 60 minutos ▾</div>
-  `;
+  const secTextWrap = document.createElement('div');
+  secTextWrap.className = 'supabase-security-text';
+
+  const secDot = document.createElement('span');
+  secDot.className = `status-dot ${data.status === 'aviso' ? 'warn' : ''}`;
+
+  const secLabel = document.createElement('span');
+  secLabel.style.fontSize = '11px';
+  secLabel.style.letterSpacing = '0.1em';
+  secLabel.style.color = 'var(--text-secondary)';
+  secLabel.style.textTransform = 'uppercase';
+  secLabel.textContent = `AVISOS DE SEGURANÇA · ${avisosSeg.length}`;
+
+  const secSep = document.createElement('span');
+  secSep.style.color = 'var(--text-secondary)';
+  secSep.textContent = '·';
+
+  const secMsg = document.createElement('span');
+  secMsg.style.fontSize = '13px';
+  secMsg.style.color = 'var(--text-primary)';
+  secMsg.textContent = priMsg;
+
+  secTextWrap.appendChild(secDot);
+  secTextWrap.appendChild(secLabel);
+  secTextWrap.appendChild(secSep);
+  secTextWrap.appendChild(secMsg);
+
+  const secChip = document.createElement('div');
+  secChip.className = 'supabase-chip';
+  secChip.textContent = 'Últimos 60 minutos ▾';
+
+  secCard.appendChild(secTextWrap);
+  secCard.appendChild(secChip);
   container.appendChild(secCard);
 }
 
@@ -191,22 +288,18 @@ export async function abrirGlanceSupabase() {
           if (p.ref === currentRef) return;
           currentRef = p.ref;
 
-          // Atualiza classes ativas nos chips
           tabsBar.querySelectorAll('.supabase-tab-chip').forEach(c => c.classList.remove('is-active'));
           chip.classList.add('is-active');
 
-          // Busca dados do projeto selecionado
           try {
             currentData = await buscarDetalheServico('supabase', { projeto: p.ref });
             renderSupabaseBody(bodyWrap, currentData);
 
-            // Atualiza subtítulo no cabeçalho do glance
             const subTitleEl = document.querySelector('.glance-subtitle');
             if (subTitleEl) {
               subTitleEl.textContent = currentData.projeto || p.nome;
             }
 
-            // Atualiza ponto de status no cabeçalho
             const headerDot = document.querySelector('.glance-title .status-dot');
             if (headerDot) {
               headerDot.className = 'status-dot' + (currentData.status === 'aviso' ? ' warn' : (currentData.status === 'erro' ? ' error' : ''));
@@ -222,7 +315,6 @@ export async function abrirGlanceSupabase() {
       wrap.appendChild(tabsBar);
     }
 
-    // Container do conteúdo dinâmico do projeto
     const bodyWrap = document.createElement('div');
     bodyWrap.className = 'supabase-body-wrap';
     renderSupabaseBody(bodyWrap, currentData);

@@ -1,7 +1,7 @@
 /**
  * Camada de comunicação com a API do Hub iPad
  * Trata estados: ok, velho, erro, sem_dados e reconectando
- * Possui fallback transparente para demo local quando a API estiver inacessível
+ * Suporte a demo estritamente sob parâmetro ?demo=1 na URL
  */
 
 export const DEFAULT_LAYOUT = {
@@ -17,6 +17,10 @@ export const DEFAULT_LAYOUT = {
   ]
 };
 
+function modoDemoAtivo() {
+  return typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('demo') === '1';
+}
+
 /**
  * Busca estado geral do Hub (/api/estado)
  */
@@ -27,19 +31,23 @@ export async function buscarEstado() {
       if (res.status === 401) {
         return { sucesso: false, erro: 'sessao_expirada', status: 401 };
       }
+      if (!modoDemoAtivo()) {
+        return { sucesso: false, erro: 'reconectando', status: res.status };
+      }
       throw new Error(`HTTP ${res.status}`);
     }
     const data = await res.json();
     return { sucesso: true, dados: data };
   } catch (err) {
-    // Tenta fallback local para modo de desenvolvimento/demo
-    try {
-      const demoRes = await fetch('./demo/estado.json');
-      if (demoRes.ok) {
-        const demoData = await demoRes.json();
-        return { sucesso: true, dados: demoData, fallbackDemo: true };
-      }
-    } catch (_) {}
+    if (modoDemoAtivo()) {
+      try {
+        const demoRes = await fetch('./demo/estado.json');
+        if (demoRes.ok) {
+          const demoData = await demoRes.json();
+          return { sucesso: true, dados: demoData, fallbackDemo: true };
+        }
+      } catch (_) {}
+    }
 
     return { sucesso: false, erro: 'reconectando' };
   }
@@ -56,10 +64,12 @@ export async function buscarDetalheCota(providerId) {
     }
   } catch (_) {}
 
-  // Fallback demo
-  const fallback = await fetch(`./demo/${providerId}.json`);
-  if (!fallback.ok) throw new Error(`Não foi possível carregar cota ${providerId}`);
-  return await fallback.json();
+  if (modoDemoAtivo()) {
+    const fallback = await fetch(`./demo/${providerId}.json`);
+    if (fallback.ok) return await fallback.json();
+  }
+
+  throw new Error(`Não foi possível carregar cota ${providerId}`);
 }
 
 /**
@@ -83,72 +93,30 @@ export async function buscarDetalheServico(serviceId, queryParams = null) {
     }
   } catch (_) {}
 
-  // Fallback demo
-  const fallback = await fetch(`./demo/${serviceId}.json`);
-  if (!fallback.ok) throw new Error(`Não foi possível carregar serviço ${serviceId}`);
-  const demoData = await fallback.json();
-
-  // Em modo demo para Supabase, suporta troca de projeto via ref
-  if (serviceId === 'supabase') {
-    const refSolicitado = typeof queryParams === 'string'
-      ? queryParams
-      : (queryParams && queryParams.projeto ? queryParams.projeto : null);
-
-    if (refSolicitado && demoData.projetos && demoData.projetos[refSolicitado]) {
-      const projData = JSON.parse(JSON.stringify(demoData.projetos[refSolicitado]));
-      projData.projetos_disponiveis = demoData.projetos_disponiveis;
-      return projData;
-    }
-  }
-
-  // Em modo demo para GitHub, aplica filtro de seleção salvo se existir
-  if (serviceId === 'github') {
+  if (modoDemoAtivo()) {
     try {
-      const selecaoRaw = localStorage.getItem('hub_github_selecao');
-      if (selecaoRaw) {
-        const selecao = JSON.parse(selecaoRaw);
-        if (Array.isArray(selecao) && selecao.length > 0) {
-          const repoSet = new Set(selecao.map(n => n.toLowerCase()));
-          // Filtra repos que batem com a seleção
-          const reposFiltrados = (demoData.repos || []).filter(r => {
-            const nomeCurto = (r.nome.includes('/') ? r.nome.split('/')[1] : r.nome).toLowerCase();
-            return repoSet.has(r.nome.toLowerCase()) || repoSet.has(nomeCurto) || selecao.some(s => s.toLowerCase().endsWith('/' + nomeCurto));
-          });
+      const fallback = await fetch(`./demo/${serviceId}.json`);
+      if (fallback.ok) {
+        const demoData = await fallback.json();
 
-          // Se algum repositório selecionado não estiver na lista demo padrão, busca de github-repositorios.json
-          try {
-            const allRes = await fetch('./demo/github-repositorios.json');
-            if (allRes.ok) {
-              const allData = await allRes.json();
-              selecao.forEach(selNome => {
-                const jaExiste = reposFiltrados.some(r => r.nome.toLowerCase() === selNome.toLowerCase() || selNome.toLowerCase().endsWith('/' + r.nome.toLowerCase()));
-                if (!jaExiste) {
-                  const achou = (allData.repos || []).find(r => r.nome.toLowerCase() === selNome.toLowerCase());
-                  if (achou) {
-                    reposFiltrados.push({
-                      nome: achou.nome.includes('/') ? achou.nome.split('/')[1] : achou.nome,
-                      branch: 'main',
-                      ultimo_push_em: achou.ultimo_push_em,
-                      prs_abertos: 0,
-                      ci: 'verde'
-                    });
-                  }
-                }
-              });
-            }
-          } catch (_) {}
+        if (serviceId === 'supabase') {
+          const refSolicitado = typeof queryParams === 'string'
+            ? queryParams
+            : (queryParams && queryParams.projeto ? queryParams.projeto : null);
 
-          demoData.repos = reposFiltrados;
-
-          // Filtra PRs correspondentes
-          const nomesAtivos = new Set(demoData.repos.map(r => r.nome.toLowerCase()));
-          demoData.prs = (demoData.prs || []).filter(p => nomesAtivos.has(p.repo.toLowerCase()));
+          if (refSolicitado && demoData.projetos && demoData.projetos[refSolicitado]) {
+            const projData = JSON.parse(JSON.stringify(demoData.projetos[refSolicitado]));
+            projData.projetos_disponiveis = demoData.projetos_disponiveis;
+            return projData;
+          }
         }
+
+        return demoData;
       }
     } catch (_) {}
   }
 
-  return demoData;
+  throw new Error(`Não foi possível carregar serviço ${serviceId}`);
 }
 
 /**
@@ -166,7 +134,6 @@ export async function buscarLayout() {
     }
   } catch (_) {}
 
-  // Fallback para localStorage ou padrão
   try {
     const salvo = localStorage.getItem('hub_layout');
     if (salvo) return JSON.parse(salvo);
@@ -229,40 +196,23 @@ export async function buscarTodosRepositoriosGitHub() {
     }
   } catch (_) {}
 
-  // Fallback demo
-  try {
-    const demoRes = await fetch('./demo/github-repositorios.json');
-    if (demoRes.ok) {
-      const data = await demoRes.json();
-      // Aplica seleção salva localmente se houver
-      const selecaoRaw = localStorage.getItem('hub_github_selecao');
-      if (selecaoRaw) {
-        try {
-          const selecao = JSON.parse(selecaoRaw);
-          if (Array.isArray(selecao)) {
-            const set = new Set(selecao.map(s => s.toLowerCase()));
-            (data.repos || []).forEach(r => {
-              const nomeCurto = (r.nome.includes('/') ? r.nome.split('/')[1] : r.nome).toLowerCase();
-              r.selecionado = set.has(r.nome.toLowerCase()) || set.has(nomeCurto);
-            });
-          }
-        } catch (_) {}
+  if (modoDemoAtivo()) {
+    try {
+      const demoRes = await fetch('./demo/github-repositorios.json');
+      if (demoRes.ok) {
+        return await demoRes.json();
       }
-      return data;
-    }
-  } catch (_) {}
+    } catch (_) {}
+  }
 
   return { repos: [], total: 0, limite_selecao: 30 };
 }
 
 /**
- * Salva repositórios selecionados do GitHub (/api/github/selecao)
+ * Salva repositórios selecionados do GitHub via API (/api/github/selecao)
+ * Nomes de repositórios nunca são gravados em localStorage
  */
 export async function salvarSelecaoRepositoriosGitHub(repos) {
-  try {
-    localStorage.setItem('hub_github_selecao', JSON.stringify(repos));
-  } catch (_) {}
-
   try {
     const res = await fetch('/api/github/selecao', {
       method: 'PUT',

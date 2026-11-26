@@ -1,6 +1,6 @@
 /**
  * FocusWidget: Renderiza versão compacta do cartão de Foco da Semana no dashboard
- * Mostra título FOCO DA SEMANA no topo, a semana em texto pequeno e a seta indicadora.
+ * Título no topo, semana embaixo do título e seta no canto, centralizado verticalmente.
  * O toque abre o glance completo com as seções e subitens.
  * Sem cadeado, sem etiqueta e sem botão de ocultar (decisão de 26/11/2026).
  */
@@ -16,27 +16,30 @@ export function renderFocusWidget(container, focoData, onOpenGlance) {
   const valor = (focoData && focoData.valor) ? focoData.valor : {};
   const semana = valor.semana || '09/11 a 15/11';
 
-  // Título padrão no topo do cartão
+  const content = document.createElement('div');
+  content.className = 'foco-compact-content';
+
+  const textGroup = document.createElement('div');
+  textGroup.className = 'foco-compact-text-group';
+
   const title = document.createElement('div');
   title.className = 'card-title';
   title.textContent = 'FOCO DA SEMANA';
-  container.appendChild(title);
-
-  // Corpo compacto com semana e seta
-  const body = document.createElement('div');
-  body.className = 'foco-compact-body';
 
   const semanaSpan = document.createElement('div');
   semanaSpan.className = 'foco-compact-semana';
   semanaSpan.textContent = semana;
 
+  textGroup.appendChild(title);
+  textGroup.appendChild(semanaSpan);
+
   const arrow = document.createElement('div');
   arrow.className = 'foco-compact-arrow';
   arrow.textContent = '›';
 
-  body.appendChild(semanaSpan);
-  body.appendChild(arrow);
-  container.appendChild(body);
+  content.appendChild(textGroup);
+  content.appendChild(arrow);
+  container.appendChild(content);
 
   // Ação de toque / clique para abrir o glance
   container.onclick = (e) => {
