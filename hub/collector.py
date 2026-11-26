@@ -66,7 +66,7 @@ class Collector:
             else:
                 value = result[0][1]
                 state = value.get('estado', 'ok') if isinstance(value, dict) else 'ok'
-                self.store.set(adapter.id, Bloco(state, _agora(), value))
+                self.store.set(adapter.id, Bloco(state, _agora(), value, ttl_s=adapter.intervalo_s * 2.5))
                 falhas = 0
             intervalo = adapter.intervalo_s * (min(8, 2 ** (falhas - 1)) if falhas else 1)
             self._stop.wait(max(0, intervalo - (time.monotonic() - inicio)))
