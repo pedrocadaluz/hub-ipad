@@ -58,3 +58,21 @@ class DiagnosticLogger:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             with self.path.open('a', encoding='utf-8') as file:
                 file.write(line)
+
+
+    def registrar_comando(self, adapter, etapa, codigo_retorno, duracao_ms, classe_excecao=None):
+        row = {
+            'hora': datetime.now(timezone.utc).isoformat(),
+            'adaptador': adapter,
+            'etapa': etapa,
+            'duracao_ms': max(0, round(duracao_ms)),
+        }
+        if codigo_retorno is not None:
+            row['codigo_retorno'] = codigo_retorno
+        if classe_excecao:
+            row['classe_excecao'] = classe_excecao
+        line = json.dumps(row, ensure_ascii=True) + '\n'
+        with _LOCK:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open('a', encoding='utf-8') as file:
+                file.write(line)

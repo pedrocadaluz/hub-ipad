@@ -66,3 +66,15 @@ def test_launcher_so_habilita_diagnostico_com_flag_explicita(tmp_path):
     habilitar_diagnostico([adapter], tmp_path, {'HUB_DIAGNOSTICO': '1'})
     adapter._get_json('https://api.render.com/v1/services?limit=1')
     assert (tmp_path / 'diagnostico.log').exists()
+
+
+def test_diagnostico_de_comando_registra_so_etapa_codigo_e_duracao(tmp_path):
+    log = tmp_path / 'diagnostico.log'
+    from hub.adapters.diagnostics import DiagnosticLogger
+    DiagnosticLogger(log).registrar_comando('codex_quota', 'ler_resposta', 127, 418, None)
+    row = json.loads(log.read_text(encoding='utf-8'))
+    assert row['adaptador'] == 'codex_quota'
+    assert row['etapa'] == 'ler_resposta'
+    assert row['codigo_retorno'] == 127
+    assert row['duracao_ms'] == 418
+    assert set(row) == {'hora', 'adaptador', 'etapa', 'codigo_retorno', 'duracao_ms'}

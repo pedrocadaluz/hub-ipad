@@ -1,8 +1,13 @@
 from datetime import datetime, timezone
 import json
 from pathlib import Path
+import queue
+import shutil
+import subprocess
+import threading
+import time
 
-from .command_quota import ComandoQuotaAdapter
+from .command_quota import ComandoQuotaAdapter, CommandFailure, reset_expirado
 
 
 def _janela(row):
@@ -54,6 +59,167 @@ def analisar_codex(stdout):
     return {'plano': plan.capitalize() if isinstance(plan, str) and plan else None, 'limites': main, 'extras': extras}
 
 
+def executar_codex_app_server(popen_factory=None, timeout_s=60, monotonic=None, executable_lookup=None):
+    """Executa o handshake JSON-RPC sequencial e encerra no retorno do id 2."""
+    popen_factory = popen_factory or subprocess.Popen
+    monotonic = monotonic or time.monotonic
+    executable_lookup = executable_lookup or shutil.which
+    try:
+        executable = executable_lookup('codex')
+        if executable is None: raise FileNotFoundError
+    except Exception as error:
+        raise CommandFailure('resolver_executavel', type(error).__name__) from None
+
+    try:
+        process = popen_factory([executable, 'app-server', '--stdio'], stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True,
+                                encoding='utf-8', errors='replace', shell=False, bufsize=1)
+    except Exception as error:
+        raise CommandFailure('iniciar_processo', type(error).__name__) from None
+
+    incoming = queue.Queue()
+    def read_output():
+        try:
+            for line in process.stdout:
+                incoming.put(line)
+        except Exception as error:
+            incoming.put(error)
+        finally:
+            incoming.put(None)
+    reader = threading.Thread(target=read_output, name='hub-codex-stdout', daemon=True)
+    reader.start()
+    deadline = monotonic() + timeout_s
+    stage = 'initialize'
+
+    def send(message):
+        process.stdin.write(json.dumps(message, separators=(',', ':')) + '\n')
+        process.stdin.flush()
+
+    def wait_response(request_id):
+        while True:
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError
+            try: line = incoming.get(timeout=remaining)
+            except queue.Empty: raise TimeoutError from None
+            if line is None: raise EOFError
+            if isinstance(line, Exception): raise line
+            try: message = json.loads(line)
+            except (TypeError, ValueError): continue
+            if not isinstance(message, dict) or message.get('id') != request_id:
+                continue
+            if isinstance(message.get('error'), dict):
+                raise CommandFailure(stage, classe_excecao='ErroProtocoloCodex')
+            if 'result' not in message:
+                raise CommandFailure(stage, classe_excecao='RespostaProtocoloInvalida')
+            return message
+
+    try:
+        send({'id': 1, 'method': 'initialize', 'params': {'clientInfo': {'name': 'hub-ipad', 'title': 'Hub iPad', 'version': '1'}}})
+        wait_response(1)
+        stage = 'initialized'
+        send({'method': 'initialized'})
+        stage = 'account/rateLimits/read'
+        send({'id': 2, 'method': 'account/rateLimits/read', 'params': {'excludeResetCreditDetails': True}})
+        response = wait_response(2)
+        return json.dumps(response, separators=(',', ':'))
+    except CommandFailure:
+        raise
+    except Exception as error:
+        raise CommandFailure(stage, type(error).__name__) from None
+    finally:
+        try:
+            if process.poll() is None: process.kill()
+        except OSError:
+            pass
+        try: process.wait(timeout=1)
+        except (OSError, subprocess.SubprocessError): pass
+        reader.join(timeout=1)
+
+
+class CodexQuotaAdapter(ComandoQuotaAdapter):
+    def __init__(self, root=None, initial_delay_s=15):
+        super().__init__('codex_quota', 300, 60, ['codex', 'app-server', '--stdio'], analisar_codex, initial_delay_s)
+        self.root = Path(root) if root else Path.home() / '.codex' / 'sessions'
+        self._offsets = {}
+        self._latest = None
+        self._updated = None
+        self._source_mtime = None
+
+    def _obter_resposta(self):
+        return executar_codex_app_server(timeout_s=self.timeout_s)
+
+    def _fallback_logs(self):
+        if not self.root.exists(): return None
+        for path in self.root.rglob('*.jsonl'):
+            try:
+                source_mtime = path.stat().st_mtime
+                with path.open('rb') as stream:
+                    stream.seek(self._offsets.get(path, 0))
+                    while raw := stream.readline():
+                        found = extrair_limites(raw.decode('utf-8', errors='replace'))
+                        if found and (self._source_mtime is None or source_mtime >= self._source_mtime):
+                            self._latest = found
+                            self._source_mtime = source_mtime
+                            self._updated = datetime.fromtimestamp(source_mtime, timezone.utc)
+                    self._offsets[path] = stream.tell()
+            except OSError: continue
+        if not self._latest: return None
+        limits = {'sessao': self._latest.get('sessao'), 'semanal': self._latest.get('semanal')}
+        stale_file = self._source_mtime is None or time.time() - self._source_mtime > 900
+        stale_reset = any(reset_expirado(row.get('reinicia_em')) for row in limits.values() if row)
+        if stale_file or stale_reset:
+            return {'_estado': 'velho', 'plano': self._latest.get('plano'), 'limites': limits, 'extras': []}
+        return {'plano': self._latest.get('plano'), 'limites': limits, 'extras': []}
+
+    def _current(self):
+        result = self.consultar()
+        if result:
+            limits = result.get('limites') or {}
+            if any(reset_expirado(row.get('reinicia_em')) for row in limits.values() if row):
+                return {**result, '_estado': 'velho'}
+            return result
+        return self._fallback_logs()
+
+    @staticmethod
+    def _detail(id, result, estado='ok'):
+        groups = []
+        limits = result.get('limites', {}) if result else {}
+        items = []
+        if limits.get('sessao'):
+            item = {'nome': 'Sessão', **limits['sessao']}
+            if estado == 'velho': item['pct'] = None
+            items.append(item)
+        if limits.get('semanal'):
+            item = {'nome': 'Semanal', **limits['semanal']}
+            if estado == 'velho': item['pct'] = None
+            items.append(item)
+        groups.append({'titulo': 'Limites do plano', 'itens': items})
+        for extra in (result or {}).get('extras', []):
+            extra_items = []
+            if extra.get('sessao'): extra_items.append({'nome': 'Sessão', **extra['sessao']})
+            if extra.get('semanal'): extra_items.append({'nome': 'Semanal', **extra['semanal']})
+            groups.append({'titulo': extra.get('limit_name') or extra.get('limit_id') or 'Codex', 'itens': extra_items})
+        return {'id': id, 'nome': 'Codex', 'plano': (result or {}).get('plano'), 'estado': estado, 'grupos': groups}
+
+    def coletar(self):
+        result = self._current()
+        if result is None:
+            return {'estado': 'sem_dados', 'valor': {'provedores': []}}
+        state = result.get('_estado', 'ok')
+        limits = result.get('limites') or {}
+        session = limits.get('sessao')
+        pct = session.get('pct') if session else None
+        if state == 'velho': pct = None
+        provider = {'id': 'codex', 'nome': 'Codex', 'plano': result.get('plano'), 'rotulo': 'Sessão', 'pct': pct, 'reinicia_em': session.get('reinicia_em') if session else None, 'estado': state}
+        return {'estado': state, 'valor': {'provedores': [provider]}}
+
+    def detalhe(self, id='codex'):
+        result = self._current()
+        state = result.get('_estado', 'ok') if result else 'sem_dados'
+        return self._detail(id, result, state)
+
+
 def extrair_limites(line):
     try: data = json.loads(line)
     except (TypeError, json.JSONDecodeError): return None
@@ -76,71 +242,3 @@ def extrair_limites(line):
                 output[label] = {'pct': max(0, min(100, float(pct))), 'reinicia_em': reset if isinstance(reset, str) else None}
         if output: return output
     return None
-
-
-class CodexQuotaAdapter(ComandoQuotaAdapter):
-    def __init__(self, root=None, initial_delay_s=15):
-        super().__init__('codex_quota', 300, 60, ['codex', 'app-server', '--stdio'], analisar_codex, initial_delay_s)
-        self.root = Path(root) if root else Path.home() / '.codex' / 'sessions'
-        self._offsets = {}
-        self._latest = None
-        self._updated = None
-
-    def stdin(self):
-        messages = [
-            {'id': 1, 'method': 'initialize', 'params': {'clientInfo': {'name': 'hub-ipad', 'title': 'Hub iPad', 'version': '1'}}},
-            {'method': 'initialized'},
-            {'id': 2, 'method': 'account/rateLimits/read', 'params': {'excludeResetCreditDetails': True}},
-        ]
-        return ''.join(json.dumps(item, separators=(',', ':')) + '\n' for item in messages)
-
-    def _fallback_logs(self):
-        if not self.root.exists(): return None
-        for path in self.root.rglob('*.jsonl'):
-            try:
-                with path.open('rb') as stream:
-                    stream.seek(self._offsets.get(path, 0))
-                    while raw := stream.readline():
-                        found = extrair_limites(raw.decode('utf-8', errors='replace'))
-                        if found:
-                            self._latest = found
-                            self._updated = datetime.now(timezone.utc)
-                    self._offsets[path] = stream.tell()
-            except OSError: continue
-        if not self._latest: return None
-        if (datetime.now(timezone.utc) - self._updated).total_seconds() > 900: return {'_estado': 'velho'}
-        limites = self._latest
-        return {'plano': None, 'limites': {'sessao': limites.get('sessao'), 'semanal': limites.get('semanal')}, 'extras': []}
-
-    def _current(self): return self.consultar() or self._fallback_logs()
-
-    @staticmethod
-    def _detail(id, result, estado='ok'):
-        groups = []
-        limits = result.get('limites', {}) if result else {}
-        items = []
-        if limits.get('sessao'): items.append({'nome': 'Sessão', **limits['sessao']})
-        if limits.get('semanal'): items.append({'nome': 'Semanal', **limits['semanal']})
-        groups.append({'titulo': 'Limites do plano', 'itens': items})
-        for extra in (result or {}).get('extras', []):
-            extra_items = []
-            if extra.get('sessao'): extra_items.append({'nome': 'Sessão', **extra['sessao']})
-            if extra.get('semanal'): extra_items.append({'nome': 'Semanal', **extra['semanal']})
-            groups.append({'titulo': extra.get('limit_name') or extra.get('limit_id') or 'Codex', 'itens': extra_items})
-        return {'id': id, 'nome': 'Codex', 'plano': (result or {}).get('plano'), 'estado': estado, 'grupos': groups}
-
-    def coletar(self):
-        result = self._current()
-        if result is None or result.get('_estado'):
-            state = result.get('_estado', 'sem_dados') if result else 'sem_dados'
-            return {'estado': state, 'valor': {'provedores': []}}
-        limits = result.get('limites') or {}
-        session = limits.get('sessao')
-        provider = {'id': 'codex', 'nome': 'Codex', 'plano': result.get('plano'), 'rotulo': 'Sessão', 'pct': session.get('pct') if session else None, 'reinicia_em': session.get('reinicia_em') if session else None, 'estado': 'ok'}
-        value = {'provedores': [provider]}
-        return {'estado': 'ok', 'valor': value}
-
-    def detalhe(self, id='codex'):
-        result = self._current()
-        state = result.get('_estado') if result and result.get('_estado') else ('ok' if result else 'sem_dados')
-        return self._detail(id, result if result and not result.get('_estado') else None, state)
