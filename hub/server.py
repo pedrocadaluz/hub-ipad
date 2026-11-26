@@ -14,7 +14,13 @@ from . import demo as demo_data
 
 
 _IDS = {'cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'}
-_CONTENT_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml'}
+_CONTENT_TYPES = {
+    '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
+    '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8',
+    '.woff': 'font/woff', '.woff2': 'font/woff2', '.svg': 'image/svg+xml',
+    '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
+    '.ico': 'image/vnd.microsoft.icon', '.webp': 'image/webp',
+}
 
 
 def tipo_conteudo(suffix):
@@ -34,6 +40,7 @@ def criar(config, store, demo=False, collector=None):
     data_dir.mkdir(parents=True, exist_ok=True)
     sessions = set()
     privacy = {'logs': False}
+    demo_github_selection = None
     layout_file = data_dir / 'layout.json'
     default_layout = {'versao': 1, 'blocos': [{'id': name, 'visivel': True, 'ordem': i + 1} for i, name in enumerate(['cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'])]}
     try:
@@ -50,12 +57,12 @@ def criar(config, store, demo=False, collector=None):
         def _send(self, status, payload, content_type='application/json; charset=utf-8', headers=None):
             body = payload if isinstance(payload, bytes) else (payload.encode('utf-8') if isinstance(payload, str) else json.dumps(payload, ensure_ascii=False).encode('utf-8'))
             self.send_response(status)
-            self.send_header('Content-Type', content_type)
-            self.send_header('Content-Length', str(len(body)))
-            self.send_header('Cache-Control', 'no-store')
+            response_headers = {'Content-Type': content_type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'}
             if headers:
-                for key, value in headers.items():
-                    self.send_header(key, value)
+                response_headers.update(headers)
+            self.send_header('Content-Length', str(len(body)))
+            for key, value in response_headers.items():
+                self.send_header(key, value)
             self.end_headers()
             self.wfile.write(body)
 
@@ -105,7 +112,9 @@ def criar(config, store, demo=False, collector=None):
                 self._send(200, data)
             elif parsed.path == '/api/github/repositorios' and self.command == 'GET':
                 adapter = self._github_adapter()
-                if not adapter:
+                if demo:
+                    self._send(200, demo_data.demo_github_lista(demo_github_selection))
+                elif not adapter:
                     self._send(503, {'erro': 'Integração GitHub indisponível.'})
                 else:
                     try:
@@ -130,11 +139,13 @@ def criar(config, store, demo=False, collector=None):
                         if project_ref and project_ref not in available_refs:
                             self._send(404, {'erro': 'Projeto Supabase não encontrado.'})
                             return
-                    value = demo_data.demo_detalhe_servico(key, project_ref) if demo else self._detalhe_servico(key, privacy['logs'], project_ref)
+                    value = demo_data.demo_detalhe_servico(key, project_ref, demo_github_selection) if demo else self._detalhe_servico(key, privacy['logs'], project_ref)
                     if key in ('render', 'vercel') and not privacy['logs']:
                         if 'logs' in value: value['logs'] = None
                         if 'log_build' in value: value['log_build'] = None
                         value['logs_privados'] = True
+                    elif key in ('render', 'vercel') and 'logs_privados' in value:
+                        value['logs_privados'] = False
                     self._send(200, value)
             elif parsed.path == '/api/layout':
                 self._send(200, layout)
@@ -214,14 +225,22 @@ def criar(config, store, demo=False, collector=None):
                 content = target.read_bytes()
             except OSError:
                 self._send(404, {'erro': 'Página não encontrada.'}); return
-            self._send(200, content, tipo_conteudo(target.suffix))
+            self._send(200, content, tipo_conteudo(target.suffix), {'Cache-Control': 'public, max-age=300'})
 
         def do_PUT(self):
-            nonlocal layout
+            nonlocal layout, demo_github_selection
             parsed = urlparse(self.path)
             if not self._autorizado(): return
             value = self._body()
             if parsed.path == '/api/github/selecao':
+                if demo:
+                    nomes = value.get('repos') if isinstance(value, dict) else None
+                    disponiveis = {repo['nome'] for repo in demo_data.demo_github_catalogo()}
+                    if not isinstance(nomes, list) or len(nomes) > 30 or any(not isinstance(nome, str) or nome not in disponiveis for nome in nomes) or len(set(nomes)) != len(nomes):
+                        self._send(400, {'erro': 'Seleção inválida.'}); return
+                    demo_github_selection = list(nomes)
+                    self._send(200, {'repos': demo_github_selection})
+                    return
                 adapter = self._github_adapter()
                 if not adapter:
                     self._send(503, {'erro': 'Integração GitHub indisponível.'}); return
