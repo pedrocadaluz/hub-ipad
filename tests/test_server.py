@@ -90,3 +90,26 @@ def test_privacidade_oculta_logs_por_padrao(tmp_path):
         server.shutdown()
         server.server_close()
 
+def test_todos_os_detalhes_demo_cobrem_o_contrato(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        session = cookie.split(';')[0]
+        for provider in ('claude', 'codex', 'antigravity', 'outras'):
+            status, _, body = request(server, f'/api/detalhe/cota/{provider}', session)
+            detail = json.loads(body)
+            assert status == 200
+            assert {'id', 'nome', 'plano', 'grupos'} <= detail.keys()
+        expected = {
+            'github': {'repos', 'prs'},
+            'render': {'servicos', 'deploys', 'logs', 'logs_privados'},
+            'vercel': {'deploys', 'log_build', 'logs_privados'},
+            'supabase': {'projeto', 'status', 'compute', 'ultima_migration', 'ultimo_backup', 'recursos', 'servicos', 'avisos_seguranca'},
+        }
+        for service, keys in expected.items():
+            status, _, body = request(server, f'/api/detalhe/servico/{service}', session)
+            assert status == 200
+            assert keys <= json.loads(body).keys()
+    finally:
+        server.shutdown()
+        server.server_close()
