@@ -1,0 +1,60 @@
+﻿import time
+
+from hub.collector import Collector
+from hub.state import Store
+
+
+class SampleAdapter:
+    def __init__(self, id, callback, intervalo_s=0.02, timeout_s=0.2, remoto=False):
+        self.id = id
+        self.callback = callback
+        self.intervalo_s = intervalo_s
+        self.timeout_s = timeout_s
+        self.remoto = remoto
+
+    def coletar(self):
+        return self.callback()
+
+
+def wait_until(fn):
+    limit = time.monotonic() + 1
+    while time.monotonic() < limit:
+        if fn():
+            return True
+        time.sleep(0.01)
+    return False
+
+
+def test_falha_de_um_adaptador_nao_derruba_outro():
+    store = Store()
+    collector = Collector([
+        SampleAdapter('falha', lambda: (_ for _ in ()).throw(ValueError('no'))),
+        SampleAdapter('bom', lambda: {'v': 1}),
+    ], store)
+    collector.iniciar()
+    assert wait_until(lambda: store.get('bom') is not None)
+    collector.parar()
+    assert store.get('bom').valor == {'v': 1}
+    assert store.get('falha').estado == 'erro'
+
+
+def test_timeout_marca_erro():
+    store = Store()
+    collector = Collector([SampleAdapter('lento', lambda: time.sleep(0.2), timeout_s=0.02)], store)
+    collector.iniciar()
+    assert wait_until(lambda: store.get('lento') is not None)
+    collector.parar()
+    assert store.get('lento').estado == 'erro'
+
+
+def test_coletor_remoto_so_roda_com_cliente_conectado():
+    calls = []
+    adapter = SampleAdapter('remote', lambda: calls.append(True) or {})
+    adapter.remoto = True
+    collector = Collector([adapter], Store())
+    collector.iniciar()
+    time.sleep(0.06)
+    assert calls == []
+    collector.definir_cliente_conectado(True)
+    assert wait_until(lambda: bool(calls))
+    collector.parar()
