@@ -148,7 +148,7 @@ def main(argv=None):
     store = Store()
     secrets = cfg.integracoes
     adapters = [PCAdapter(), ClaudeQuotaAdapter(), CodexQuotaAdapter(), AntigravityQuotaAdapter(), FocoAdapter(path=secrets.get('HUB_FOCO_ARQUIVO')),
-        GitHubAdapter(token=secrets.get('HUB_GITHUB_TOKEN')),
+        GitHubAdapter(token=secrets.get('HUB_GITHUB_TOKEN'), preferencias_file=cfg.data_dir / 'preferencias.json'),
         RenderAdapter(token=secrets.get('HUB_RENDER_TOKEN'), owner_id=secrets.get('HUB_RENDER_OWNER_ID')),
         VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
         SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]

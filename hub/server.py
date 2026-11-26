@@ -103,6 +103,15 @@ def criar(config, store, demo=False, collector=None):
             if parsed.path == '/api/estado' and self.command == 'GET':
                 data = demo_data.demo_estado() if demo else self._estado_atual()
                 self._send(200, data)
+            elif parsed.path == '/api/github/repositorios' and self.command == 'GET':
+                adapter = self._github_adapter()
+                if not adapter:
+                    self._send(503, {'erro': 'Integração GitHub indisponível.'})
+                else:
+                    try:
+                        self._send(200, adapter.lista_repositorios())
+                    except (PermissionError, RuntimeError) as error:
+                        self._send(502, adapter._error(error))
             elif parsed.path.startswith('/api/detalhe/cota/'):
                 key = parsed.path.rsplit('/', 1)[-1]
                 if key not in ('claude', 'codex', 'antigravity', 'outras'):
@@ -155,7 +164,7 @@ def criar(config, store, demo=False, collector=None):
             for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]:
                 block = self._block(sid)
                 value = block['valor']
-                services.append({'id': sid, 'nome': name, 'status': block['estado'], 'resumo': value.get('resumo', 'SEM DADOS') if isinstance(value, dict) else 'SEM DADOS'})
+                services.append({'id': sid, 'nome': name, 'status': value.get('status', block['estado']) if isinstance(value, dict) else block['estado'], 'resumo': value.get('resumo', 'SEM DADOS') if isinstance(value, dict) else 'SEM DADOS'})
             states = [item['status'] for item in services]
             return {'gerado_em': datetime.now(timezone.utc).isoformat(), 'pc': pc, 'cotas': cotas, 'foco': foco, 'servicos': {'estado': 'ok' if 'ok' in states else 'sem_dados', 'atualizado_em': None, 'valor': services}}
 
@@ -166,6 +175,9 @@ def criar(config, store, demo=False, collector=None):
                 try: return adapter.detalhe(key)
                 except Exception: pass
             return {'id': key, 'nome': key, 'plano': None, 'grupos': []}
+
+        def _github_adapter(self):
+            return next((a for a in collector.adapters if a.id == 'github'), None) if collector else None
 
         def _detalhe_servico(self, key, reveal_logs):
             adapter = next((a for a in collector.adapters if a.id == key), None) if collector else None
@@ -199,7 +211,20 @@ def criar(config, store, demo=False, collector=None):
             parsed = urlparse(self.path)
             if not self._autorizado(): return
             value = self._body()
-            if parsed.path == '/api/layout':
+            if parsed.path == '/api/github/selecao':
+                adapter = self._github_adapter()
+                if not adapter:
+                    self._send(503, {'erro': 'Integração GitHub indisponível.'}); return
+                if not isinstance(value, dict) or not isinstance(value.get('repos'), list):
+                    self._send(400, {'erro': 'Seleção inválida.'}); return
+                try:
+                    repos = adapter.salvar_selecao(value['repos'])
+                except ValueError:
+                    self._send(400, {'erro': 'Seleção inválida.'}); return
+                except (PermissionError, RuntimeError) as error:
+                    self._send(502, adapter._error(error)); return
+                self._send(200, {'repos': repos})
+            elif parsed.path == '/api/layout':
                 if not isinstance(value, dict) or value.get('versao') != 1 or not isinstance(value.get('blocos'), list) or any(not isinstance(b, dict) or b.get('id') not in _IDS for b in value['blocos']):
                     self._send(400, {'erro': 'Layout inválido.'}); return
                 layout = value

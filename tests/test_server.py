@@ -44,6 +44,52 @@ def test_svg_tem_mime_type_de_imagem():
     assert tipo_conteudo('.svg') == 'image/svg+xml'
 
 
+def test_rotas_de_selecao_github(tmp_path):
+    class GitHubFake:
+        id = 'github'
+        def __init__(self): self.selected = []
+        def lista_repositorios(self): return {'repos': [{'nome': 'pedro/demo', 'privado': True, 'ultimo_push_em': None, 'selecionado': False}], 'total': 1, 'limite_selecao': 30}
+        def salvar_selecao(self, repos): self.selected = repos; return repos
+    github = GitHubFake()
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='qr-demo-token', senha='pw', data_dir=tmp_path)
+    collector = SimpleNamespace(adapters=[github], definir_cliente_conectado=lambda conectado: None)
+    server = criar(config, Store(), collector=collector)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        session = cookie.split(';')[0]
+        status, _, body = request(server, '/api/github/repositorios', session)
+        assert status == 200
+        assert json.loads(body)['total'] == 1
+        status, _, body = request(server, '/api/github/selecao', session, 'PUT', {'repos': ['pedro/demo']})
+        assert status == 200
+        assert json.loads(body) == {'repos': ['pedro/demo']}
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_estado_reflete_ci_vermelho_do_github(tmp_path):
+    from datetime import datetime, timezone
+    from hub.state import Bloco
+    store = Store()
+    store.set('github', Bloco('ok', datetime.now(timezone.utc).isoformat(), {'status': 'erro', 'resumo': '2 PRs abertos · CI vermelho'}))
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='qr-demo-token', senha='pw', data_dir=tmp_path)
+    collector = SimpleNamespace(adapters=[], definir_cliente_conectado=lambda conectado: None)
+    server = criar(config, store, collector=collector)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        estado = json.loads(request(server, '/api/estado', cookie.split(';')[0])[2])
+        github = next(item for item in estado['servicos']['valor'] if item['id'] == 'github')
+        assert github['status'] == 'erro'
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 def test_token_do_qr_gera_cookie(tmp_path):
     server, _ = setup_server(tmp_path)
     try:
