@@ -626,6 +626,7 @@ def test_estado_pelo_coletor_bate_com_contrato(tmp_path, monkeypatch):
         assert 'estado' not in value['foco']['valor']
         providers = {item['id']: item for item in value['cotas']['valor']['provedores']}
         assert providers['claude']['pct'] == 6 and providers['codex']['pct'] == 31 and providers['antigravity']['pct'] == 12
+        assert providers['claude']['plano'] == 'Max' and providers['codex']['plano'] == 'Plus' and providers['antigravity']['plano'] is None
         assert len(value['pc']['valor']['internet']['hist_down']) == 60
         assert value['servicos']['valor'][0]['resumo'] == 'Fixture local'
     finally:

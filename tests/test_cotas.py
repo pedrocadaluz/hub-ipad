@@ -171,7 +171,7 @@ def test_fixtures_de_protocolo_dos_comandos_oficiais():
     agy = analisar_antigravity((fixtures / 'antigravity_usage.json').read_text(encoding='utf-8'))
     assert claude['grupos'][1]['titulo'] == 'Fable'
     assert codex['extras'][0]['limit_name'] == 'Fable'
-    assert agy['grupos'][0]['itens'][0]['pct'] == 12
+    assert agy['grupos'][0]['itens'][0]['pct'] == 0
 
 
 def test_subprocess_encerrado_apos_resposta_parcial_no_timeout(monkeypatch):
@@ -188,15 +188,114 @@ def test_subprocess_encerrado_apos_resposta_parcial_no_timeout(monkeypatch):
             raise TimeoutExpired('claude', timeout, output=payload.encode())
         def poll(self): return None if not calls.get('killed') else -9
         def kill(self): calls['killed'] = True
+        def wait(self, timeout=None): return -9
     def popen(args, **kwargs):
         calls['args'] = args; calls['kwargs'] = kwargs
         return Process()
     monkeypatch.setattr('subprocess.Popen', popen)
+    monkeypatch.setattr('shutil.which', lambda name: name + '.exe')
     adapter = ClaudeQuotaAdapter()
     adapter._executar()
     assert adapter._result['grupos'][0]['itens'][0]['pct'] == 6
-    assert calls['args'][0] == 'claude'
+    assert calls['args'][0] == 'claude.exe'
     assert calls['kwargs']['shell'] is False
     assert calls['timeouts'][0] == adapter.timeout_s
     assert 'get_usage' in calls['stdin']
     assert calls['killed'] is True
+
+
+def test_codex_app_server_aguarda_initialize_antes_de_enviar_initialized(monkeypatch):
+    import queue
+    from hub.adapters.codex_quota import executar_codex_app_server
+    events = queue.Queue()
+    writes = []
+    class Stdin:
+        def write(self, line):
+            message = json.loads(line); writes.append(message)
+            if message.get('id') == 1: events.put(json.dumps({'id': 1, 'result': {}}) + '\n')
+            if message.get('id') == 2: events.put(json.dumps({'id': 2, 'result': {'rateLimits': {'planType': 'plus', 'primary': {'usedPercent': 18, 'resetsAt': 2000000000}, 'secondary': {'usedPercent': 3, 'resetsAt': 2000000100}}}}) + '\n')
+        def flush(self): pass
+    class Stdout:
+        def __iter__(self): return self
+        def __next__(self):
+            line = events.get(timeout=1)
+            if line is None: raise StopIteration
+            return line
+    class Process:
+        stdin = Stdin(); stdout = Stdout(); returncode = None
+        def poll(self): return -9 if getattr(self, 'killed', False) else None
+        def kill(self): self.killed = True; events.put(None)
+        def wait(self, timeout=None): return -9
+    process = Process()
+    calls = {}
+    monkeypatch.setattr('shutil.which', lambda name: 'C:/fixture/codex.exe')
+    def popen(args, **kwargs): calls.update(args=args, kwargs=kwargs); return process
+    output = executar_codex_app_server(popen_factory=popen, timeout_s=2)
+    assert [message.get('id', message.get('method')) for message in writes] == [1, 'initialized', 2]
+    assert json.loads(output)['id'] == 2
+    assert calls['args'][0].endswith('codex.exe')
+    assert calls['kwargs']['shell'] is False
+    assert process.killed
+
+
+def test_codex_fallback_nao_aceita_arquivo_antigo(tmp_path):
+    import os, time
+    from hub.adapters.codex_quota import CodexQuotaAdapter
+    sessions = tmp_path / 'sessions'; sessions.mkdir()
+    source = sessions / 'session.jsonl'
+    source.write_text(json.dumps({'payload': {'info': {'rate_limits': {'primary': {'used_percent': 2, 'resets_at': 2000000000}}}}}) + '\n', encoding='utf-8')
+    old = time.time() - 3600
+    os.utime(source, (old, old))
+    adapter = CodexQuotaAdapter(root=sessions, initial_delay_s=999)
+    assert adapter._fallback_logs()['_estado'] == 'velho'
+    provider = adapter.coletar()['valor']['provedores'][0]
+    assert provider['estado'] == 'velho' and provider['pct'] is None
+
+
+def test_codex_fallback_marca_reinicio_passado_indisponivel(tmp_path):
+    from hub.adapters.codex_quota import CodexQuotaAdapter
+    sessions = tmp_path / 'sessions'; sessions.mkdir()
+    source = sessions / 'session.jsonl'
+    source.write_text(json.dumps({'payload': {'info': {'rate_limits': {'primary': {'used_percent': 2, 'resets_at': 1}}}}}) + '\n', encoding='utf-8')
+    adapter = CodexQuotaAdapter(root=sessions, initial_delay_s=999)
+    result = adapter.coletar()
+    assert result['estado'] == 'velho'
+    assert result['valor']['provedores'][0]['pct'] is None
+
+
+def test_statusline_claude_com_reset_passado_fica_velha(tmp_path):
+    path = tmp_path / 'claude.json'
+    path.write_text(json.dumps({'atualizado_em': datetime.now(timezone.utc).isoformat(), 'limites': [
+        {'nome': 'Sess?o', 'pct': 6, 'reinicia_em': '2026-10-28T00:00:00Z'}]}), encoding='utf-8')
+    result = ClaudeQuotaAdapter(path=path, initial_delay_s=999).coletar()
+    assert result['estado'] == 'velho'
+    assert result['valor']['provedores'][0]['pct'] is None
+
+
+def test_antigravity_main_usa_sessao_zero_do_primeiro_grupo():
+    from hub.adapters.agy_quota import AntigravityQuotaAdapter, analisar_antigravity
+    from pathlib import Path
+    fixture = (Path(__file__).parent / 'fixtures' / 'antigravity_usage.json').read_text(encoding='utf-8')
+    adapter = AntigravityQuotaAdapter()
+    adapter._current = lambda: analisar_antigravity(fixture)
+    value = adapter.coletar()['valor']['provedores'][0]
+    assert value['pct'] == 0
+    assert value['rotulo'] == 'Sess\u00e3o, Gemini'
+    assert value['estado'] == 'ok'
+    assert value['plano'] is None
+    assert adapter.intervalo_s <= 5
+    assert adapter.refresh_intervalo_s == 600
+
+
+def test_codex_diagnostico_registra_etapa_sem_saida_do_protocolo(tmp_path):
+    from hub.adapters.codex_quota import CodexQuotaAdapter
+    from hub.adapters.command_quota import CommandFailure
+    log = tmp_path / 'diagnostico.log'
+    adapter = CodexQuotaAdapter(initial_delay_s=999)
+    adapter.habilitar_diagnostico(log)
+    adapter._obter_resposta = lambda: (_ for _ in ()).throw(CommandFailure('initialize', 'TimeoutError'))
+    adapter._executar()
+    row = json.loads(log.read_text(encoding='utf-8'))
+    assert row['etapa'] == 'initialize'
+    assert row['classe_excecao'] == 'TimeoutError'
+    assert 'stdout' not in row and 'resetsAt' not in log.read_text(encoding='utf-8')
