@@ -6,8 +6,13 @@ import { renderCPU, renderMemory, renderNetwork, renderDiskBattery } from './com
 import { renderQuotaWidget } from './components/quota-widget.js';
 import { renderFocusWidget } from './components/focus-widget.js';
 import { renderServicesWidget } from './components/services-widget.js';
+import { initGlance, abrirGlance } from './components/glance.js';
+import { abrirGlanceCota } from './components/glance-quota.js';
 
 let estadoAtual = null;
+
+// Expõe globalmente para os componentes
+window.abrirGlanceCota = abrirGlanceCota;
 
 async function carregarDados() {
   try {
@@ -64,4 +69,7 @@ function atualizarInterface(dados) {
   });
 }
 
-document.addEventListener('DOMContentLoaded', carregarDados);
+document.addEventListener('DOMContentLoaded', () => {
+  initGlance();
+  carregarDados();
+});
