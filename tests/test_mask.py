@@ -18,8 +18,17 @@ def test_telefone_br():
     assert mascarar('+55 (61) 98765-4321') != '+55 (61) 98765-4321'
 
 
+def test_numero_de_oito_digitos_sem_ddd_nao_e_telefone():
+    assert mascarar('fatura 12345678') == 'fatura 12345678'
+
+
 def test_token_longo():
     assert mascarar('ghp_' + 'a' * 36) != 'ghp_' + 'a' * 36
+
+
+def test_tokens_de_integracao_curto_sao_mascarados():
+    for token in ('rnd_' + 'a' * 24, 'sbp_' + 'b' * 24, 'AIzaSy' + 'c' * 28):
+        assert token not in mascarar(token)
 
 
 def test_texto_limpo_nao_muda():

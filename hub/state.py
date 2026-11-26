@@ -11,6 +11,7 @@ class Bloco:
     estado: str
     atualizado_em: str
     valor: Any
+    ttl_s: float | None = None
 
     def para_dict(self) -> dict[str, Any]:
         return {'estado': self.estado, 'atualizado_em': self.atualizado_em, 'valor': self.valor}
@@ -42,7 +43,7 @@ class Store:
                 updated = datetime.fromisoformat(bloco.atualizado_em.replace('Z', '+00:00'))
                 if updated.tzinfo is None:
                     updated = updated.replace(tzinfo=timezone.utc)
-                if (now - updated).total_seconds() > self.ttl_s and data['estado'] == 'ok':
+                if (now - updated).total_seconds() > (bloco.ttl_s if bloco.ttl_s is not None else self.ttl_s) and data['estado'] == 'ok':
                     data['estado'] = 'velho'
             except (ValueError, TypeError):
                 data['estado'] = 'velho'

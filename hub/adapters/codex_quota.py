@@ -42,13 +42,13 @@ class CodexQuotaAdapter(Adapter):
 
     def detalhe(self, id='codex'):
         data = self.coletar()
-        items = [{'nome': 'Sess?o', **data['limites']['sessao']}] if data.get('limites', {}).get('sessao') else []
+        items = [{'nome': 'Sessão', **data['limites']['sessao']}] if data.get('limites', {}).get('sessao') else []
         if data.get('limites', {}).get('semanal'): items.append({'nome': 'Semanal', **data['limites']['semanal']})
         return {'id': id, 'nome': 'Codex', 'plano': None, 'grupos': [{'titulo': 'Limites do plano', 'itens': items}]}
 
     def coletar(self):
         if not self.root.exists():
-            return {'estado': 'sem_dados', 'limites': []}
+            return self._resultado('sem_dados', {})
         for path in self.root.rglob('*.jsonl'):
             try:
                 with path.open('rb') as stream:
@@ -65,6 +65,12 @@ class CodexQuotaAdapter(Adapter):
             except OSError:
                 continue
         if not self._latest:
-            return {'estado': 'sem_dados', 'limites': []}
+            return self._resultado('sem_dados', {})
         age = (datetime.now(timezone.utc) - datetime.fromisoformat(self._updated)).total_seconds()
-        return {'estado': 'ok' if age <= 900 else 'velho', 'limites': self._latest}
+        return self._resultado('ok' if age <= 900 else 'velho', self._latest)
+
+    @staticmethod
+    def _resultado(estado, limites):
+        sessao = limites.get('sessao', {})
+        provedor = {'id': 'codex', 'nome': 'Codex', 'plano': None, 'rotulo': 'Janela de sessão', 'pct': sessao.get('pct'), 'estado': estado}
+        return {'estado': estado, 'limites': limites, 'provedores': [provedor]}

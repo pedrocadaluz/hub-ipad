@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from hub.adapters.claude_quota import ClaudeQuotaAdapter
 from hub.adapters.codex_quota import extrair_limites
+from hub.adapters.codex_quota import CodexQuotaAdapter
 from hub.adapters.agy_quota import AntigravityQuotaAdapter
 from hub.adapters.foco import FocoAdapter
 from hub.statusline.hub_statusline import processar
@@ -31,13 +32,33 @@ def test_codex_extrai_limites_de_fixture():
     assert extrair_limites(json.dumps(fixture))['sessao']['pct'] == 35
 
 
+def test_adaptadores_de_cota_expoem_provedor_padronizado(tmp_path):
+    sessions = tmp_path / 'codex'
+    sessions.mkdir()
+    (sessions / 'session.jsonl').write_text(json.dumps({'payload': {'info': {'rate_limits': {'primary': {'used_percent': 35}}}}}) + '\n')
+    codex = CodexQuotaAdapter(root=sessions).coletar()['provedores'][0]
+    assert {'id', 'nome', 'plano', 'rotulo', 'pct', 'estado'} <= codex.keys()
+    claude_path = tmp_path / 'claude.json'
+    claude_path.write_text(json.dumps({'atualizado_em': datetime.now(timezone.utc).isoformat(), 'limites': [{'nome': 'Sessão', 'pct': 62}]}), encoding='utf-8')
+    claude = ClaudeQuotaAdapter(path=claude_path).coletar()['provedores'][0]
+    assert claude['nome'] == 'Claude Code'
+    assert claude['rotulo'] == 'Sessão'
+    assert {'id', 'nome', 'plano', 'rotulo', 'pct', 'estado'} <= claude.keys()
+
+
 def test_antigravity_sem_fonte_publica_devolve_sem_dados():
     assert AntigravityQuotaAdapter().coletar()['estado'] == 'sem_dados'
 
 
-def test_foco_oculto_ate_privacidade_revelada(tmp_path):
+def test_foco_fica_disponivel_sem_privacidade(tmp_path):
     path = tmp_path / 'foco.md'
     path.write_text('- item um\n- item dois\n')
     adapter = FocoAdapter(path=path)
-    assert adapter.coletar(revelado=False)['estado'] == 'oculto'
-    assert adapter.coletar(revelado=True)['valor']['itens'] == ['item um', 'item dois']
+    assert adapter.coletar()['estado'] == 'ok'
+    assert adapter.coletar()['valor']['secoes'][0]['itens'] == [
+        {'texto': 'item um', 'subitens': []}, {'texto': 'item dois', 'subitens': []},
+    ]
+
+
+def test_foco_sem_arquivo_configurado_devolve_sem_dados():
+    assert FocoAdapter(path=None).coletar() == {'estado': 'sem_dados', 'valor': {'titulo': '', 'semana': '', 'secoes': []}}

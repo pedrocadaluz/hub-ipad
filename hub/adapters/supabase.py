@@ -65,7 +65,12 @@ class SupabaseAdapter(ApiAdapter):
 
     def _aggregate(self, ref):
         import time
-        project = self._project(ref) or {}
+        project_rows = {project_ref: self._project(project_ref) or {} for project_ref in self.project_refs[:10]}
+        project = project_rows.get(ref, {})
+        projects_available = [
+            {'ref': project_ref, 'nome': project_rows.get(project_ref, {}).get('name') or project_ref}
+            for project_ref in self.project_refs[:10]
+        ]
         health = self._health(ref)
         advisors = self._advisors(ref)
         backups_data = self._get_json(self.base_url + f'/projects/{quote(ref)}/database/backups') or {}
@@ -104,17 +109,28 @@ class SupabaseAdapter(ApiAdapter):
         memory_pct = round(100 * (memory_total - memory_available) / memory_total) if memory_total and memory_available is not None else None
         connections = metric_sum('pgbouncer_pools_client_active_connections')
         max_connections = metric_first('pgbouncer_config_max_client_connections')
-        return {'projeto': project.get('name', ref), 'status': 'saudavel' if str(project.get('status', '')).upper() == 'ACTIVE_HEALTHY' else 'aviso', 'compute': project.get('compute', project.get('compute_size')), 'ultima_migration': latest_migration, 'ultimo_backup': latest_backup, 'recursos': {'cpu_pct': cpu_pct, 'disco_pct': disk_pct, 'ram_pct': memory_pct, 'conexoes': [connections, max_connections]}, 'servicos': services, 'avisos_seguranca': warnings}
+        return {'projeto': project.get('name', ref), 'projeto_ref': ref, 'projetos_disponiveis': projects_available, 'status': self._status(project.get('status')), 'compute': project.get('compute', project.get('compute_size')), 'ultima_migration': latest_migration, 'ultimo_backup': latest_backup, 'recursos': {'cpu_pct': cpu_pct, 'disco_pct': disk_pct, 'ram_pct': memory_pct, 'conexoes': [connections, max_connections]}, 'servicos': services, 'avisos_seguranca': warnings}
 
     def coletar(self):
         if not self.token or not self.project_refs: return self._missing()
         try:
             rows = [self._project(ref) or {} for ref in self.project_refs[:10]]
-            warnings = sum(1 for project in rows if project.get('status') != 'ACTIVE_HEALTHY')
-            label = 'saudavel' if not warnings else f'{warnings} projeto(s) com aviso'
-            return {'estado': 'ok', 'status': 'aviso' if warnings else 'ok', 'resumo': label, 'projetos': len(rows)}
+            warnings = sum(1 for project in rows if str(project.get('status') or '').upper() != 'ACTIVE_HEALTHY')
+            states = [self._status(project.get('status')) for project in rows]
+            worst = 'erro' if 'erro' in states else ('aviso' if 'aviso' in states else 'ok')
+            resumo = f'{warnings} aviso' if warnings == 1 else f'{warnings} avisos'
+            return {'estado': 'ok', 'status': worst, 'resumo': f'{resumo} em {len(rows)} projetos', 'projetos': len(rows)}
         except (PermissionError, RuntimeError) as error:
             return self._error(error)
+
+    @staticmethod
+    def _status(status):
+        normalized = str(status or '').upper()
+        if normalized == 'ACTIVE_HEALTHY':
+            return 'ok'
+        if normalized == 'ACTIVE_UNHEALTHY':
+            return 'erro'
+        return 'aviso'
 
     def detalhe(self, id=None, revelado=False):
         ref = id if id in self.project_refs else (self.project_refs[0] if self.project_refs else None)

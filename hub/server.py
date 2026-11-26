@@ -14,6 +14,11 @@ from . import demo as demo_data
 
 
 _IDS = {'cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'}
+_CONTENT_TYPES = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml'}
+
+
+def tipo_conteudo(suffix):
+    return _CONTENT_TYPES.get(suffix, 'application/octet-stream')
 
 
 def ip_privado(address: str) -> bool:
@@ -28,7 +33,7 @@ def criar(config, store, demo=False, collector=None):
     data_dir = Path(config.data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     sessions = set()
-    privacy = {'foco': False, 'logs': False}
+    privacy = {'logs': False}
     layout_file = data_dir / 'layout.json'
     default_layout = {'versao': 1, 'blocos': [{'id': name, 'visivel': True, 'ordem': i + 1} for i, name in enumerate(['cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'])]}
     try:
@@ -89,13 +94,24 @@ def criar(config, store, demo=False, collector=None):
                 self._send(HTTPStatus.OK, '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Hub iPad</title><p>Conectado. Abra o painel.</p></html>', 'text/html; charset=utf-8', {'Set-Cookie': cookie})
                 return
             if parsed.path == '/' and not query:
-                self._send(HTTPStatus.UNAUTHORIZED, '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Hub iPad</title><p>Escaneie o QR code no PC.</p></html>', 'text/html; charset=utf-8')
+                if not self._autorizado():
+                    return
+                self._static('/')
                 return
             if not self._autorizado():
                 return
             if parsed.path == '/api/estado' and self.command == 'GET':
                 data = demo_data.demo_estado() if demo else self._estado_atual()
                 self._send(200, data)
+            elif parsed.path == '/api/github/repositorios' and self.command == 'GET':
+                adapter = self._github_adapter()
+                if not adapter:
+                    self._send(503, {'erro': 'Integração GitHub indisponível.'})
+                else:
+                    try:
+                        self._send(200, adapter.lista_repositorios())
+                    except (PermissionError, RuntimeError) as error:
+                        self._send(502, adapter._error(error))
             elif parsed.path.startswith('/api/detalhe/cota/'):
                 key = parsed.path.rsplit('/', 1)[-1]
                 if key not in ('claude', 'codex', 'antigravity', 'outras'):
@@ -107,7 +123,14 @@ def criar(config, store, demo=False, collector=None):
                 if key not in ('github', 'render', 'vercel', 'supabase'):
                     self._send(404, {'erro': 'Detalhe não encontrado.'})
                 else:
-                    value = demo_data.demo_detalhe_servico(key) if demo else self._detalhe_servico(key, privacy['logs'])
+                    project_ref = query.get('projeto', [None])[0] if key == 'supabase' else None
+                    if key == 'supabase':
+                        supabase = self._supabase_adapter()
+                        available_refs = demo_data.SUPABASE_PROJECTS if demo else (supabase.project_refs if supabase else [])
+                        if project_ref and project_ref not in available_refs:
+                            self._send(404, {'erro': 'Projeto Supabase não encontrado.'})
+                            return
+                    value = demo_data.demo_detalhe_servico(key, project_ref) if demo else self._detalhe_servico(key, privacy['logs'], project_ref)
                     if key in ('render', 'vercel') and not privacy['logs']:
                         if 'logs' in value: value['logs'] = None
                         if 'log_build' in value: value['log_build'] = None
@@ -130,7 +153,7 @@ def criar(config, store, demo=False, collector=None):
             from datetime import datetime, timezone
             pc = self._block('pc')
             providers = []
-            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Janela de 5 h'), ('codex_quota', 'codex', 'Codex', 'Janela de sess?o'), ('agy_quota', 'antigravity', 'Antigravity', 'Janela de sess?o')]
+            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Janela de 5 h'), ('codex_quota', 'codex', 'Codex', 'Janela de sessão'), ('agy_quota', 'antigravity', 'Antigravity', 'Janela de sessão')]
             for key, pid, name, label in provider_map:
                 block = self._block(key)
                 value = block['valor']
@@ -143,19 +166,12 @@ def criar(config, store, demo=False, collector=None):
             quota_states = [p['estado'] for p in providers]
             cotas_state = 'ok' if 'ok' in quota_states else ('velho' if 'velho' in quota_states else 'sem_dados')
             cotas = {'estado': cotas_state, 'atualizado_em': None, 'valor': {'provedores': providers, 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'}}}
-            if privacy['foco'] and collector:
-                adapter = next((a for a in collector.adapters if a.id == 'foco'), None)
-                focus_value = adapter.coletar(revelado=True) if adapter else {'estado': 'sem_dados', 'valor': {'itens': []}}
-                foco = {'estado': focus_value.get('estado'), 'atualizado_em': datetime.now(timezone.utc).isoformat(), 'valor': focus_value.get('valor', {'itens': []})}
-            elif privacy['foco']:
-                foco = self._block('foco')
-            else:
-                foco = {'estado': 'oculto', 'atualizado_em': None, 'valor': {'itens': []}}
+            foco = self._block('foco', {'titulo': '', 'semana': '', 'secoes': []})
             services = []
             for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]:
                 block = self._block(sid)
                 value = block['valor']
-                services.append({'id': sid, 'nome': name, 'status': block['estado'], 'resumo': value.get('resumo', 'SEM DADOS') if isinstance(value, dict) else 'SEM DADOS'})
+                services.append({'id': sid, 'nome': name, 'status': value.get('status', block['estado']) if isinstance(value, dict) else block['estado'], 'resumo': value.get('resumo', 'SEM DADOS') if isinstance(value, dict) else 'SEM DADOS'})
             states = [item['status'] for item in services]
             return {'gerado_em': datetime.now(timezone.utc).isoformat(), 'pc': pc, 'cotas': cotas, 'foco': foco, 'servicos': {'estado': 'ok' if 'ok' in states else 'sem_dados', 'atualizado_em': None, 'valor': services}}
 
@@ -167,21 +183,29 @@ def criar(config, store, demo=False, collector=None):
                 except Exception: pass
             return {'id': key, 'nome': key, 'plano': None, 'grupos': []}
 
-        def _detalhe_servico(self, key, reveal_logs):
+        def _github_adapter(self):
+            return next((a for a in collector.adapters if a.id == 'github'), None) if collector else None
+
+        def _supabase_adapter(self):
+            return next((a for a in collector.adapters if a.id == 'supabase'), None) if collector else None
+
+        def _detalhe_servico(self, key, reveal_logs, project_ref=None):
             adapter = next((a for a in collector.adapters if a.id == key), None) if collector else None
             if adapter and hasattr(adapter, 'detalhe'):
                 try:
-                    value = adapter.detalhe(key, revelado=reveal_logs)
+                    value = adapter.detalhe(project_ref or key, revelado=reveal_logs)
                     if not reveal_logs and isinstance(value, dict):
                         if 'logs' in value: value['logs'] = None
                         if 'log_build' in value: value['log_build'] = None
                         if 'logs_privados' in value: value['logs_privados'] = True
                     return value
-                except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o servi?o.'}
+                except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o serviço.'}
             return {}
 
         def _static(self, url_path):
             root = Path(__file__).resolve().parent.parent / 'web'
+            if not root.is_dir():
+                root = Path(__file__).resolve().parents[2] / 'frontend' / 'web'
             name = 'index.html' if url_path == '/' else url_path.lstrip('/')
             target = (root / name).resolve()
             if root.resolve() not in target.parents and target != root.resolve():
@@ -190,22 +214,33 @@ def criar(config, store, demo=False, collector=None):
                 content = target.read_bytes()
             except OSError:
                 self._send(404, {'erro': 'Página não encontrada.'}); return
-            types = {'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2'}
-            self._send(200, content, types.get(target.suffix, 'application/octet-stream'))
+            self._send(200, content, tipo_conteudo(target.suffix))
 
         def do_PUT(self):
             nonlocal layout
             parsed = urlparse(self.path)
             if not self._autorizado(): return
             value = self._body()
-            if parsed.path == '/api/layout':
+            if parsed.path == '/api/github/selecao':
+                adapter = self._github_adapter()
+                if not adapter:
+                    self._send(503, {'erro': 'Integração GitHub indisponível.'}); return
+                if not isinstance(value, dict) or not isinstance(value.get('repos'), list):
+                    self._send(400, {'erro': 'Seleção inválida.'}); return
+                try:
+                    repos = adapter.salvar_selecao(value['repos'])
+                except ValueError:
+                    self._send(400, {'erro': 'Seleção inválida.'}); return
+                except (PermissionError, RuntimeError) as error:
+                    self._send(502, adapter._error(error)); return
+                self._send(200, {'repos': repos})
+            elif parsed.path == '/api/layout':
                 if not isinstance(value, dict) or value.get('versao') != 1 or not isinstance(value.get('blocos'), list) or any(not isinstance(b, dict) or b.get('id') not in _IDS for b in value['blocos']):
                     self._send(400, {'erro': 'Layout inválido.'}); return
                 layout = value
                 layout_file.write_text(json.dumps(layout, ensure_ascii=False), encoding='utf-8')
                 self._send(200, layout)
             elif parsed.path == '/api/privacidade' and isinstance(value, dict):
-                privacy['foco'] = bool(value.get('foco', False))
                 privacy['logs'] = bool(value.get('logs', False))
                 self._send(200, privacy)
             else:

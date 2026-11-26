@@ -63,6 +63,20 @@ def test_supabase_agrega_avisos_por_servico():
     assert len(result['avisos_seguranca']) == 1
 
 
+def test_supabase_dois_projetos_pior_status():
+    projetos = {
+        'proj-dev-demo': {'ref': 'proj-dev-demo', 'name': 'Projeto de desenvolvimento', 'status': 'ACTIVE_HEALTHY'},
+        'proj-prod-demo': {'ref': 'proj-prod-demo', 'name': 'Projeto de produção', 'status': 'ACTIVE_UNHEALTHY'},
+    }
+    def fetch(url, headers):
+        ref = url.split('/projects/', 1)[1]
+        return 200, projetos[ref]
+    result = SupabaseAdapter(token='fake-token', project_refs=list(projetos), fetch=fetch).coletar()
+    assert result['status'] == 'erro'
+    assert result['resumo'] == '1 aviso em 2 projetos'
+    assert result['projetos'] == 2
+
+
 def test_fixture_de_servicos_e_inventada():
     import json
     from pathlib import Path

@@ -50,7 +50,7 @@ As variáveis de ambiente com esses mesmos nomes substituem os valores do arquiv
 
 Permissões mínimas sugeridas:
 
-- GitHub: Metadata read, Pull requests read e Checks read nos repositórios desejados.
+- GitHub: token fine-grained somente leitura, com Metadata read, Pull requests read, Actions read e Commit statuses read nos repositórios que deseja acompanhar. O Hub lista repositórios próprios com `affiliation=owner`, pagina e mantém a lista em cache por cinco minutos. A seleção de até 30 repositórios é salva fora do repositório, em `%APPDATA%\hub-ipad\preferencias.json`; sem seleção explícita, os cinco com push mais recente aparecem. PRs abertos dos selecionados são consultados em um lote GraphQL. O CI vem da execução mais recente de workflow do Actions na branch padrão e do status combinado do commit, sem consultar check-runs.
 - Render: leitura de serviços e deploys. Para abrir logs, habilite leitura de logs e informe `HUB_RENDER_OWNER_ID`.
 - Vercel: acesso de leitura a deployments. Para recursos de equipe, informe `HUB_VERCEL_TEAM_ID`.
 - Supabase: Project Settings read, Advisors read, Migrations read, Backups read, Disk Config read e Logs read para métricas. Os endpoints usados são somente GET.
@@ -59,20 +59,25 @@ Os adaptadores consultam APIs remotas apenas enquanto uma sessão QR está ativa
 
 A API de gestão do Supabase pode não oferecer CPU, memória e conexões no mesmo formato para todos os planos. O Hub preenche esses valores apenas quando as métricas correspondentes existem; caso contrário, devolve `null`. Uso de disco, saúde, avisos de segurança, histórico de migrations e backups usam endpoints documentados da API de gestão.
 
+`HUB_SUPABASE_PROJECTS` aceita várias refs separadas por vírgula. O cartão resume todos os projetos configurados e adota o status mais grave. O detalhe aceita `GET /api/detalhe/servico/supabase?projeto=<ref>`; sem `projeto`, abre o primeiro da lista. A resposta inclui `projeto_ref` e `projetos_disponiveis`, com nomes obtidos da API do Supabase.
+
 ## Cotas e privacidade
 
 Claude Code pode gravar os percentuais e horários de reset enviados à statusline no arquivo `~/.claude/hub-rate-limits.json`. Para instalar o script, configure o comando da statusline do Claude Code para executar `python` com `hub/statusline/hub_statusline.py`, usando o caminho local da cópia do Hub. Se já havia uma statusline, defina `HUB_STATUSLINE_ANTERIOR` com o comando anterior para que o script repasse sua saída. O Hub persiste somente os limites, não o JSON de sessão.
 
 O adaptador do Codex lê incrementalmente os eventos de limite em `~/.codex/sessions`. Não grava nem exibe prompts ou conteúdo de sessão. Os limites do Antigravity ficam `sem_dados`: não há formato local ou API de consulta documentado pelo produto. Veja [docs/agy-cota.md](docs/agy-cota.md).
 
-O foco semanal começa oculto e só é lido quando a privacidade é revelada. Logs de Render e Vercel também começam ocultos. Quando revelados, mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e o estado de privacidade apenas em memória.
+O foco semanal é entregue sempre que `HUB_FOCO_ARQUIVO` aponta para um arquivo legível; sem arquivo configurado ou legível, o estado é `sem_dados`. Logs de Render e Vercel começam ocultos e só são entregues quando a privacidade de logs é habilitada. As mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e a preferência de logs apenas em memória.
+
+O bloco `foco.valor` contém `titulo`, `semana` e `secoes`. Cada seção tem `titulo` e `itens`; cada item tem `texto` e `subitens`. O leitor do Markdown ignora citações, remove a formatação e links do Obsidian, limita a resposta a 40 textos de até 300 caracteres e devolve `sem_dados` quando o arquivo não pode ser lido.
 
 ## API local
 
 - `GET /api/estado`: métricas, cotas, foco e resumo dos serviços.
-- `GET /api/detalhe/cota/{claude|codex|antigravity|outras}` e `GET /api/detalhe/servico/{github|render|vercel|supabase}`: detalhes sob demanda.
+- `GET /api/detalhe/cota/{claude|codex|antigravity|outras}` e `GET /api/detalhe/servico/{github|render|vercel|supabase}`: detalhes sob demanda; para Supabase, use `?projeto=<ref>` para escolher o projeto.
 - `GET/PUT /api/layout`: lê ou salva a ordem e visibilidade dos blocos em `%APPDATA%\hub-ipad\layout.json`.
-- `GET/PUT /api/privacidade`: controla revelação de foco e logs na sessão atual.
+- `GET/PUT /api/privacidade`: controla somente a revelação de logs na sessão atual.
+- `GET /api/github/repositorios` e `PUT /api/github/selecao`: lista todos os repositórios próprios visíveis ao token e salva a seleção de acompanhamento.
 
 A primeira visita precisa do token temporário do QR, que vira um cookie de sessão. As rotas recusam clientes que não estejam em endereços locais. O servidor não executa ações nos serviços conectados.
 

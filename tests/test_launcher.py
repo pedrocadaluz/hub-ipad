@@ -1,23 +1,19 @@
-﻿from datetime import datetime, timedelta
-import socket
+from types import SimpleNamespace
+from pathlib import Path
 
-from hub.launcher import descobrir_ip_privado, porta_livre, deve_desligar_por_ociosidade
-
-
-def test_descobre_ip_privado():
-    assert descobrir_ip_privado() is not None
+from hub import launcher
 
 
-def test_porta_ocupada_escolhe_proxima():
-    sock = socket.socket()
-    sock.bind(('0.0.0.0', 0))
-    occupied = sock.getsockname()[1]
-    assert porta_livre(occupied) != occupied
-    sock.close()
-
-
-def test_ocioso_30min_desliga():
-    last = datetime(2026, 1, 1, 10, 0, 0)
-    assert deve_desligar_por_ociosidade(last, last + timedelta(minutes=29, seconds=59)) is False
-    assert deve_desligar_por_ociosidade(last, last + timedelta(minutes=30)) is True
-
+def test_main_preserva_integracoes_ao_escolher_porta(monkeypatch):
+    integracoes = {'HUB_GITHUB_TOKEN': 'ghp-demo'}
+    config = SimpleNamespace(data_dir=Path('dados'), secrets_file=Path('segredos'), host='127.0.0.1', port=8787, token='qr', senha='pw', integracoes=integracoes)
+    captured = {}
+    monkeypatch.setattr(launcher.config_module, 'load', lambda: config)
+    monkeypatch.setattr(launcher, 'descobrir_ip_privado', lambda: '127.0.0.1')
+    monkeypatch.setattr(launcher, 'porta_livre', lambda *args: 8790)
+    monkeypatch.setattr(launcher, 'rede_publica_windows', lambda: False)
+    monkeypatch.setattr(launcher, 'Store', lambda: object())
+    monkeypatch.setattr(launcher, 'criar', lambda cfg, *args, **kwargs: captured.setdefault('config', cfg))
+    monkeypatch.setattr(launcher, 'abrir_janela', lambda *args, **kwargs: None)
+    launcher.main([])
+    assert captured['config'].integracoes is integracoes

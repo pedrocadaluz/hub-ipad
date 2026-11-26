@@ -140,7 +140,7 @@ def main(argv=None):
     if not ip:
         raise SystemExit('Nenhum IP privado encontrado. Conecte-se a uma rede local ou use o hotspot do celular.')
     port = porta_livre(cfg.port, cfg.host)
-    cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, cfg.token, cfg.senha)
+    cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, cfg.token, cfg.senha, integracoes=cfg.integracoes)
     if rede_publica_windows():
         root = tk.Tk(); root.withdraw()
         messagebox.showwarning('Rede pública', 'A rede atual está marcada como pública. O Hub só funciona na rede local. Considere usar o hotspot do celular.')
@@ -148,7 +148,7 @@ def main(argv=None):
     store = Store()
     secrets = cfg.integracoes
     adapters = [PCAdapter(), ClaudeQuotaAdapter(), CodexQuotaAdapter(), AntigravityQuotaAdapter(), FocoAdapter(path=secrets.get('HUB_FOCO_ARQUIVO')),
-        GitHubAdapter(token=secrets.get('HUB_GITHUB_TOKEN')),
+        GitHubAdapter(token=secrets.get('HUB_GITHUB_TOKEN'), preferencias_file=cfg.data_dir / 'preferencias.json'),
         RenderAdapter(token=secrets.get('HUB_RENDER_TOKEN'), owner_id=secrets.get('HUB_RENDER_OWNER_ID')),
         VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
         SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]
