@@ -49,50 +49,68 @@ export async function abrirGlanceCota(providerId) {
     }
 
     const grupos = data.grupos || [];
-    grupos.forEach(g => {
-      const gEl = document.createElement('div');
-      gEl.className = 'glance-quota-group';
+    const temItens = grupos.some(g => Array.isArray(g.itens) && g.itens.length > 0);
 
-      const secTitle = document.createElement('div');
-      secTitle.className = 'glance-quota-section-title';
-      secTitle.textContent = g.titulo;
-      gEl.appendChild(secTitle);
+    if (!temItens || data.estado === 'sem_dados') {
+      const vazio = document.createElement('div');
+      vazio.className = 'glance-quota-empty';
+      vazio.textContent = providerId === 'outras' ? 'Sem outras cotas' : 'Cota indisponível';
+      vazio.style.color = 'var(--text-secondary)';
+      vazio.style.fontSize = '14px';
+      vazio.style.padding = '32px 0';
+      vazio.style.textAlign = 'center';
+      wrap.appendChild(vazio);
+    } else {
+      grupos.forEach(g => {
+        const gEl = document.createElement('div');
+        gEl.className = 'glance-quota-group';
 
-      (g.itens || []).forEach(item => {
-        const row = document.createElement('div');
-        row.className = 'glance-quota-row';
+        const secTitle = document.createElement('div');
+        secTitle.className = 'glance-quota-section-title';
+        secTitle.textContent = g.titulo;
+        gEl.appendChild(secTitle);
 
-        const top = document.createElement('div');
-        top.className = 'glance-quota-row-top';
+        (g.itens || []).forEach(item => {
+          const row = document.createElement('div');
+          row.className = 'glance-quota-row';
 
-        const name = document.createElement('span');
-        name.className = 'glance-quota-row-name';
-        name.textContent = item.nome;
-        top.appendChild(name);
+          const top = document.createElement('div');
+          top.className = 'glance-quota-row-top';
 
-        const pct = document.createElement('span');
-        pct.className = 'glance-quota-row-pct tabular-nums';
-        pct.textContent = `${item.pct !== null && item.pct !== undefined ? item.pct : 0}%`;
-        top.appendChild(pct);
-        row.appendChild(top);
+          const name = document.createElement('span');
+          name.className = 'glance-quota-row-name';
+          name.textContent = item.nome;
+          top.appendChild(name);
 
-        // Barra segmentada (~40 segmentos)
-        const segBar = SegmentedProgressBar(item.pct || 0, corCheio, corVazio, { total: 40, height: 14 });
-        row.appendChild(segBar);
+          const pct = document.createElement('span');
+          pct.className = 'glance-quota-row-pct tabular-nums';
+          const itemDisponivel = item.pct !== null && item.pct !== undefined;
+          pct.textContent = itemDisponivel ? `${item.pct}%` : 'indisponível';
+          if (!itemDisponivel) {
+            pct.style.fontSize = '12px';
+            pct.style.color = 'var(--text-secondary)';
+          }
+          top.appendChild(pct);
+          row.appendChild(top);
 
-        const bottom = document.createElement('div');
-        bottom.className = 'glance-quota-row-bottom';
-        bottom.textContent = textoReinicio(item.reinicia_em);
-        row.appendChild(bottom);
+          // Barra segmentada (~40 segmentos)
+          const segBar = SegmentedProgressBar(itemDisponivel ? item.pct : 0, corCheio, corVazio, { total: 40, height: 14 });
+          row.appendChild(segBar);
 
-        gEl.appendChild(row);
+          const bottom = document.createElement('div');
+          bottom.className = 'glance-quota-row-bottom';
+          bottom.textContent = textoReinicio(item.reinicia_em);
+          row.appendChild(bottom);
+
+          gEl.appendChild(row);
+        });
+
+        wrap.appendChild(gEl);
       });
-
-      wrap.appendChild(gEl);
-    });
+    }
 
     abrirGlance({
-      titulo: (data.nome || providerId).toUpperCase(),
+      titulo: (data.nome || (providerId === 'outras' ? 'Outras cotas' : providerId)).toUpperCase(),
       subtitulo: data.plano || '',
       iconeSvg: createIcon(providerId),
       conteudoEl: wrap

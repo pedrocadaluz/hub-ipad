@@ -2,18 +2,19 @@
   "id": "claude",
   "nome": "Claude Code",
   "plano": "Max",
+  "estado": "ok",
   "grupos": [
     {
       "titulo": "Limites do plano",
       "itens": [
         {
           "nome": "Sessão",
-          "pct": 2,
-          "reinicia_em": "2026-11-26T15:30:00-03:00"
+          "pct": 6,
+          "reinicia_em": "2026-11-26T20:30:00-03:00"
         },
         {
           "nome": "Semanal",
-          "pct": 47,
+          "pct": 48,
           "reinicia_em": "2026-11-27T00:00:00-03:00"
         }
       ]

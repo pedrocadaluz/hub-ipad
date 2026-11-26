@@ -66,7 +66,7 @@ export function renderQuotaWidget(container, cotasData, onSelect) {
     name.textContent = p.nome;
     const sub = document.createElement('div');
     sub.className = 'cota-sub';
-    sub.textContent = p.rotulo || 'Janela de sessão';
+    sub.textContent = p.rotulo || (p.id === 'antigravity' ? 'Sessão, Gemini' : 'Sessão');
     info.appendChild(name);
     info.appendChild(sub);
     row.appendChild(info);
@@ -78,9 +78,9 @@ export function renderQuotaWidget(container, cotasData, onSelect) {
     let barColor = 'var(--status-ok)';
     if (p.id === 'claude') barColor = 'var(--cota-claude)';
     else if (p.id === 'codex') barColor = 'var(--cota-codex)';
-    else if (p.id === 'antigravity') barColor = 'var(--status-ok)';
+    else if (p.id === 'antigravity') barColor = 'var(--cota-agy)';
 
-    const isAvailable = p.estado === 'ok';
+    const isAvailable = p.estado === 'ok' && p.pct !== null && p.pct !== undefined;
     const barFill = document.createElement('div');
     barFill.className = 'cota-bar-fill';
     barFill.style.backgroundColor = barColor;

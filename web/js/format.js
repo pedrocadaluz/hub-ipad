@@ -8,11 +8,13 @@
  * Exemplos: "Redefine em 4 horas", "Redefine amanhã", "Redefinindo agora", "Redefine em 7 dias"
  */
 export function textoReinicio(iso) {
-  if (!iso) return 'Redefinição contínua';
+  if (iso === null || iso === undefined || iso === '') {
+    return 'Redefinindo agora';
+  }
 
   const dataAlvo = new Date(iso);
   if (isNaN(dataAlvo.getTime())) {
-    return 'Redefine em breve';
+    return 'Redefinindo agora';
   }
 
   const agora = new Date();
@@ -25,7 +27,6 @@ export function textoReinicio(iso) {
 
   const diffMinutos = Math.round(diffMs / (60 * 1000));
   const diffHoras = Math.floor(diffMinutos / 60);
-  const minutosRestantes = diffMinutos % 60;
   const diffDias = Math.floor(diffHoras / 24);
 
   // Mesmo dia ou menos de 24h
@@ -37,10 +38,6 @@ export function textoReinicio(iso) {
 
     if (diffHoras === 0) {
       return `Redefine em ${diffMinutos} min`;
-    }
-
-    if (minutosRestantes > 0 && diffHoras < 6) {
-      return `Redefine em ${diffHoras} h ${minutosRestantes} min`;
     }
 
     return `Redefine em ${diffHoras} ${diffHoras === 1 ? 'hora' : 'horas'}`;
