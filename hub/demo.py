@@ -18,7 +18,19 @@ def demo_estado():
                 {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Janela de sessão', 'pct': 12, 'estado': 'ok'},
             ], 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'},
         }},
-        'foco': {'estado': 'ok', 'atualizado_em': now, 'valor': {'itens': ['Revisar métricas do projeto', 'Preparar reunião de produto']}},
+        'foco': {'estado': 'ok', 'atualizado_em': now, 'valor': {
+            'titulo': 'Foco da semana: 23/11 (seg) a 29/11 (dom)',
+            'semana': '23/11 a 29/11',
+            'secoes': [
+                {'titulo': 'Produto', 'itens': [
+                    {'texto': 'Revisar fluxo de diagnóstico', 'subitens': ['Validar roteiro da demonstração']},
+                    {'texto': 'Ajustar painel semanal', 'subitens': []},
+                ]},
+                {'titulo': 'Operação', 'itens': [
+                    {'texto': 'Organizar conversas com produtores', 'subitens': ['Preparar perguntas sobre manejo']},
+                ]},
+            ],
+        }},
         'servicos': {'estado': 'ok', 'atualizado_em': now, 'valor': [
             {'id': 'github', 'nome': 'GitHub', 'status': 'ok', 'resumo': '2 PRs abertos; CI verde'},
             {'id': 'render', 'nome': 'Render', 'status': 'ok', 'resumo': '3 serviços ativos'},

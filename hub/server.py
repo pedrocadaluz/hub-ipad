@@ -159,7 +159,7 @@ def criar(config, store, demo=False, collector=None):
             quota_states = [p['estado'] for p in providers]
             cotas_state = 'ok' if 'ok' in quota_states else ('velho' if 'velho' in quota_states else 'sem_dados')
             cotas = {'estado': cotas_state, 'atualizado_em': None, 'valor': {'provedores': providers, 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'}}}
-            foco = self._block('foco', {'itens': []})
+            foco = self._block('foco', {'titulo': '', 'semana': '', 'secoes': []})
             services = []
             for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]:
                 block = self._block(sid)

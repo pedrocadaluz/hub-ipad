@@ -55,8 +55,10 @@ def test_foco_fica_disponivel_sem_privacidade(tmp_path):
     path.write_text('- item um\n- item dois\n')
     adapter = FocoAdapter(path=path)
     assert adapter.coletar()['estado'] == 'ok'
-    assert adapter.coletar()['valor']['itens'] == ['item um', 'item dois']
+    assert adapter.coletar()['valor']['secoes'][0]['itens'] == [
+        {'texto': 'item um', 'subitens': []}, {'texto': 'item dois', 'subitens': []},
+    ]
 
 
 def test_foco_sem_arquivo_configurado_devolve_sem_dados():
-    assert FocoAdapter(path=None).coletar()['estado'] == 'sem_dados'
+    assert FocoAdapter(path=None).coletar() == {'estado': 'sem_dados', 'valor': {'titulo': '', 'semana': '', 'secoes': []}}

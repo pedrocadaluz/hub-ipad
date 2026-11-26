@@ -67,6 +67,8 @@ O adaptador do Codex lê incrementalmente os eventos de limite em `~/.codex/sess
 
 O foco semanal é entregue sempre que `HUB_FOCO_ARQUIVO` aponta para um arquivo legível; sem arquivo configurado ou legível, o estado é `sem_dados`. Logs de Render e Vercel começam ocultos e só são entregues quando a privacidade de logs é habilitada. As mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e a preferência de logs apenas em memória.
 
+O bloco `foco.valor` contém `titulo`, `semana` e `secoes`. Cada seção tem `titulo` e `itens`; cada item tem `texto` e `subitens`. O leitor do Markdown ignora citações, remove a formatação e links do Obsidian, limita a resposta a 40 textos de até 300 caracteres e devolve `sem_dados` quando o arquivo não pode ser lido.
+
 ## API local
 
 - `GET /api/estado`: métricas, cotas, foco e resumo dos serviços.
