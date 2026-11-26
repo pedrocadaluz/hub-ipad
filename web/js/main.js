@@ -69,9 +69,7 @@ async function atualizarEstado() {
     abrirGlanceCota(providerId);
   });
 
-  renderFocusWidget(document.getElementById('card-foco'), estadoAtual.foco, async (revelado) => {
-    await salvarPrivacidade({ foco: revelado });
-  });
+  renderFocusWidget(document.getElementById('card-foco'), estadoAtual.foco);
 
   // 4. Faixa de Serviços
   renderServicesWidget(document.getElementById('row-services'), estadoAtual.servicos, (serviceId) => {
