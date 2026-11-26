@@ -40,7 +40,7 @@ Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços)
   - Disco e Bateria: cartão dividido por linha fina; disco com barra e percentual; bateria com ícone de raio (*bolt*) para recarga e percentual grande (suporta valor nulo exibindo "sem bateria").
 - **Faixa do Meio:**
   - Cotas de IA: linhas de Claude Code, Codex e Antigravity com logos reais recortados com fundo transparente (96x96 e 192x192), barras de progresso contínuas na cor do provedor, percentuais e setas `›`. Linha discreta `OUTRAS COTAS`.
-  - Foco da Semana: lista ordenada de 1 a 4 com espaçamento folgado. Conforme ajuste do Pedro, o foco fica permanentemente visível sem cadeado, sem tag de oculto e sem linha divisória de rodapé.
+  - Foco da Semana: cartão compacto exibindo o título `FOCO DA SEMANA`, o texto da semana atual (ex: `09/11 a 15/11`) e seta `›`. Sem cadeado, sem etiqueta e sem botão de ocultar. Tocar no cartão abre o glance completo. As proporções da faixa do meio foram harmonizadas na grade de 4 colunas (Cotas ocupando 3 colunas e Foco ocupando 1 coluna).
 - **Faixa de Serviços:**
   - 4 cartões com proporções idênticas: GitHub, Render, Supabase e Vercel, com logos reais e SVG, pontos de status e resumo em caixa alta pequena.
 
@@ -69,6 +69,7 @@ Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços)
 6. **Render:** lista de serviços no ar à esquerda com logo real; atividade recente à direita com timeline de deploys e terminal de logs com máscara de dados sensíveis e botão para revelar.
 7. **Vercel:** histórico de deploys recentes à esquerda com tags de status (`PRONTO`, `CONSTRUINDO`, `ERRO`) e terminal de log de build em fonte mono à direita.
 8. **Supabase:** faixa de 4 tiles de status (saudável, computação NANO, migração truncada, backup em alerta âmbar), linha de métricas de recursos, grade de 5 serviços (Postgres, Edge Functions, Auth, Storage, Realtime) com contadores e mini-gráficos, e card inferior de avisos de segurança.
+9. **Foco da Semana:** cabeçalho com ícone de alvo/bullseye, título `FOCO DA SEMANA` e semana atual como subtítulo; seções em caixas individuais com títulos em caixa alta pequena (`secoes[].titulo`), itens numerados destacados e subitens recuados em tom secundário com borda vertical; suporte a rolagem interna suave e deep link direto por `?glance=foco`.
 
 ---
 

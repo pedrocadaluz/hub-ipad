@@ -343,7 +343,7 @@ html, body {
    ========================================================================== */
 .row-middle {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 3fr 1fr;
   gap: var(--gap-grid);
   flex: 1;
   min-height: 0;
@@ -486,68 +486,52 @@ html, body {
   color: var(--text-muted);
 }
 
-/* Painel Foco da Semana */
+/* Painel Foco da Semana (Compacto no Dashboard) */
 .card-foco {
   padding: 18px 20px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.foco-list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 6px;
+.card-foco:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.08);
 }
 
-.foco-item {
-  display: flex;
-  gap: 12px;
-  align-items: baseline;
-  font-size: 14px;
-  color: var(--text-primary);
-  line-height: 1.4;
+.card-foco:active {
+  border-color: var(--accent-orange);
 }
 
-.foco-number {
-  font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--text-secondary);
-  width: 14px;
-  flex-shrink: 0;
-}
-
-.foco-text {
-  flex: 1;
-}
-
-.foco-footer {
+.foco-compact-body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-color);
   margin-top: auto;
+  margin-bottom: auto;
 }
 
-.foco-tag-oculto {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: var(--radius-xs);
-  background-color: rgba(255, 255, 255, 0.03);
-  border: 1px solid var(--border-color);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
+.foco-compact-semana {
+  font-family: var(--font-mono);
+  font-size: 13px;
   color: var(--text-secondary);
-  text-transform: uppercase;
 }
 
-.foco-tag-oculto svg {
-  width: 12px;
+.foco-compact-arrow {
+  font-size: 20px;
+  color: var(--text-secondary);
+  transition: transform 150ms ease, color 150ms ease;
+  line-height: 1;
+}
+
+.card-foco:hover .foco-compact-arrow {
+  color: var(--text-primary);
+  transform: translateX(3px);
+}
   height: 12px;
   fill: currentColor;
 }

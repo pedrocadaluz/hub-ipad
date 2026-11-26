@@ -151,14 +151,58 @@
     }
   },
   "foco": {
-    "estado": "oculto",
+    "estado": "ok",
     "atualizado_em": "2026-11-26T11:30:00-03:00",
     "valor": {
-      "itens": [
-        "Fechar o merge do projeto principal",
-        "Testar o fluxo de boleto em sandbox",
-        "Entrega da faculdade",
-        "Reunião de resultados"
+      "titulo": "Foco da semana: 09/11 (seg) a 15/11 (dom)",
+      "semana": "09/11 a 15/11",
+      "secoes": [
+        {
+          "titulo": "As 4 linhas fixas",
+          "itens": [
+            {
+              "texto": "GPE / Mobile",
+              "subitens": [
+                "App do Corretor: v3 pronta para homologação",
+                "Testar sincronização offline em segundo plano"
+              ]
+            },
+            {
+              "texto": "EnviroLoop",
+              "subitens": [
+                "Pipeline de métricas e deploy automatizado",
+                "Relatório de emissões fechado para auditoria"
+              ]
+            },
+            {
+              "texto": "Faculdade (Ibmec DF)",
+              "subitens": [
+                "Entrega de estudo de caso de modelagem financeira",
+                "Preparação para seminário de governança"
+              ]
+            },
+            {
+              "texto": "Projetos Pessoais & Hub",
+              "subitens": [
+                "Hub iPad rodando em modo quiosque no mini 4",
+                "Glances de serviços com atualização em tempo real"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Prioridades da semana",
+          "itens": [
+            {
+              "texto": "Alinhamento com diretoria e aprovação de cronograma",
+              "subitens": []
+            },
+            {
+              "texto": "Revisão de segurança e rotação de tokens",
+              "subitens": []
+            }
+          ]
+        }
       ]
     }
   },

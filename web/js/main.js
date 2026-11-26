@@ -8,6 +8,7 @@ import { renderFocusWidget } from './components/focus-widget.js';
 import { renderServicesWidget } from './components/services-widget.js';
 import { initGlance } from './components/glance.js';
 import { abrirGlanceCota } from './components/glance-quota.js';
+import { abrirGlanceFoco } from './components/glance-foco.js';
 import { abrirGlanceGitHub } from './components/glance-github.js';
 import { abrirGlanceRender } from './components/glance-render.js';
 import { abrirGlanceSupabase } from './components/glance-supabase.js';
@@ -27,6 +28,7 @@ export function abrirGlanceServico(id) {
 
 // Expõe globalmente para uso direto
 window.abrirGlanceCota = abrirGlanceCota;
+window.abrirGlanceFoco = abrirGlanceFoco;
 window.abrirGlanceServico = abrirGlanceServico;
 
 async function atualizarEstado() {
@@ -69,7 +71,9 @@ async function atualizarEstado() {
     abrirGlanceCota(providerId);
   });
 
-  renderFocusWidget(document.getElementById('card-foco'), estadoAtual.foco);
+  renderFocusWidget(document.getElementById('card-foco'), estadoAtual.foco, () => {
+    abrirGlanceFoco(estadoAtual.foco);
+  });
 
   // 4. Faixa de Serviços
   renderServicesWidget(document.getElementById('row-services'), estadoAtual.servicos, (serviceId) => {
@@ -80,9 +84,9 @@ async function atualizarEstado() {
   });
 }
 
-function iniciarPolling() {
+async function iniciarPolling() {
   if (pollTimer) clearInterval(pollTimer);
-  atualizarEstado();
+  await atualizarEstado();
   pollTimer = setInterval(atualizarEstado, 3000);
 }
 
@@ -93,14 +97,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   const layout = await buscarLayout();
   initLayoutEditor(layout);
 
-  // Inicia atualização contínua a cada 3s
-  iniciarPolling();
+  // Inicia atualização contínua a cada 3s e aguarda o primeiro ciclo
+  await iniciarPolling();
 
   // Se houver parâmetro ?glance= na URL, abre automaticamente (útil para QA e deep link)
   const params = new URLSearchParams(window.location.search);
   const glanceParam = params.get('glance');
   if (glanceParam) {
-    if (['claude', 'codex', 'antigravity', 'outras'].includes(glanceParam)) {
+    if (glanceParam === 'foco') {
+      abrirGlanceFoco(estadoAtual ? estadoAtual.foco : null);
+    } else if (['claude', 'codex', 'antigravity', 'outras'].includes(glanceParam)) {
       abrirGlanceCota(glanceParam);
     } else if (['github', 'render', 'supabase', 'vercel'].includes(glanceParam)) {
       abrirGlanceServico(glanceParam);

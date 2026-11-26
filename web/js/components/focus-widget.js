@@ -1,62 +1,57 @@
 /**
- * FocoWidget: Renderiza lista ordenada do foco da semana
- * Sempre visível (sem rodapé, sem botão revelar/ocultar, decisão de 26/11/2026)
+ * FocusWidget: Renderiza versão compacta do cartão de Foco da Semana no dashboard
+ * Mostra título FOCO DA SEMANA no topo, a semana em texto pequeno e a seta indicadora.
+ * O toque abre o glance completo com as seções e subitens.
+ * Sem cadeado, sem etiqueta e sem botão de ocultar (decisão de 26/11/2026).
  */
 
-export function renderFocusWidget(container, focoData) {
+export function renderFocusWidget(container, focoData, onOpenGlance) {
   if (!container) return;
   container.innerHTML = '';
 
+  container.setAttribute('role', 'button');
+  container.setAttribute('tabindex', '0');
+  container.setAttribute('aria-label', 'Abrir foco da semana');
+
+  const valor = (focoData && focoData.valor) ? focoData.valor : {};
+  const semana = valor.semana || '09/11 a 15/11';
+
+  // Título padrão no topo do cartão
   const title = document.createElement('div');
   title.className = 'card-title';
   title.textContent = 'FOCO DA SEMANA';
   container.appendChild(title);
 
-  let itens = [];
-  if (focoData && focoData.valor && Array.isArray(focoData.valor.itens)) {
-    itens = focoData.valor.itens;
-  }
+  // Corpo compacto com semana e seta
+  const body = document.createElement('div');
+  body.className = 'foco-compact-body';
 
-  // Fallback para modo demo / inicial se itens estiver vazio
-  if (itens.length === 0) {
-    if (focoData && focoData.estado === 'sem_dados') {
-      const emptyMsg = document.createElement('div');
-      emptyMsg.style.fontSize = '13px';
-      emptyMsg.style.color = 'var(--text-secondary)';
-      emptyMsg.style.marginTop = '12px';
-      emptyMsg.textContent = 'Sem itens';
-      container.appendChild(emptyMsg);
-      return;
+  const semanaSpan = document.createElement('div');
+  semanaSpan.className = 'foco-compact-semana';
+  semanaSpan.textContent = semana;
+
+  const arrow = document.createElement('div');
+  arrow.className = 'foco-compact-arrow';
+  arrow.textContent = '›';
+
+  body.appendChild(semanaSpan);
+  body.appendChild(arrow);
+  container.appendChild(body);
+
+  // Ação de toque / clique para abrir o glance
+  container.onclick = (e) => {
+    e.stopPropagation();
+    if (typeof onOpenGlance === 'function') {
+      onOpenGlance(focoData);
     }
+  };
 
-    itens = [
-      'Fechar o merge do projeto principal',
-      'Testar o fluxo de boleto em sandbox',
-      'Entrega da faculdade',
-      'Reunião de resultados'
-    ];
-  }
-
-  // Lista ordenada
-  const list = document.createElement('ol');
-  list.className = 'foco-list';
-
-  itens.forEach((texto, idx) => {
-    const li = document.createElement('li');
-    li.className = 'foco-item';
-
-    const num = document.createElement('span');
-    num.className = 'foco-number tabular-nums';
-    num.textContent = `${idx + 1}.`;
-    li.appendChild(num);
-
-    const spanText = document.createElement('span');
-    spanText.className = 'foco-text';
-    spanText.textContent = texto;
-
-    li.appendChild(spanText);
-    list.appendChild(li);
-  });
-
-  container.appendChild(list);
+  container.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (typeof onOpenGlance === 'function') {
+        onOpenGlance(focoData);
+      }
+    }
+  };
 }
