@@ -646,3 +646,110 @@ html, body {
   text-overflow: ellipsis;
   margin-top: 6px;
 }
+
+/* ==========================================================================
+   5. MODO DE EDIÇÃO DE LAYOUT
+   ========================================================================== */
+.edit-mode-active .card-panel,
+.edit-mode-active .service-card {
+  border-style: dashed;
+  border-color: var(--accent-orange);
+  position: relative;
+}
+
+.edit-control-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  background-color: rgba(30, 26, 23, 0.95);
+  border-bottom: 1px solid var(--accent-orange);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  z-index: 20;
+  border-top-left-radius: var(--radius-panel);
+  border-top-right-radius: var(--radius-panel);
+}
+
+.edit-control-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-orange);
+}
+
+.edit-control-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-edit-action {
+  width: 22px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.btn-edit-action:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--text-secondary);
+}
+
+.btn-edit-toggle {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.btn-edit-toggle.is-visible {
+  background-color: rgba(111, 165, 122, 0.15);
+  color: var(--status-ok);
+  border-color: var(--status-ok);
+}
+
+.btn-edit-toggle.is-hidden {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+.is-block-hidden {
+  opacity: 0.35 !important;
+  filter: grayscale(0.5);
+}
+
+.btn-layout.is-editing {
+  color: var(--accent-orange) !important;
+  border: 1px solid var(--accent-orange) !important;
+  background-color: rgba(232, 131, 58, 0.1) !important;
+}
+
+.btn-restaurar-layout {
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-color) !important;
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+.btn-restaurar-layout:hover {
+  color: var(--text-primary) !important;
+  border-color: var(--text-secondary) !important;
+}
+
