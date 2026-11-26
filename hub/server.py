@@ -1,4 +1,4 @@
-﻿from http import HTTPStatus
+from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
 import hmac
@@ -68,6 +68,7 @@ def criar(config, store, demo=False):
             if morsel is None or morsel.value not in sessions:
                 self._send(HTTPStatus.UNAUTHORIZED, {'erro': 'Escaneie o QR code no PC.'})
                 return False
+            self.server.last_client_activity = __import__('time').monotonic()
             return True
 
         def do_GET(self):
@@ -165,4 +166,8 @@ def criar(config, store, demo=False):
                 raise OSError('conexão fora da rede privada recusada')
             return request, address
 
-    return Server((config.host, config.port), Handler)
+    server = Server((config.host, config.port), Handler)
+    server.session_count = lambda: len(sessions)
+    server.last_client_activity = __import__('time').monotonic()
+    return server
+
