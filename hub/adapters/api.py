@@ -37,7 +37,8 @@ class ApiAdapter(Adapter):
                         status = response.status
                         response_headers = response.headers
                         raw = response.read()
-                    body = json.loads(raw.decode('utf-8')) if raw else None
+                        content_type = response.headers.get('Content-Type', '')
+                    body = (json.loads(raw.decode('utf-8')) if 'json' in content_type.lower() else raw.decode('utf-8', errors='replace')) if raw else None
                 if status == 304:
                     return self._cache.get(url)
                 if status == 429:
