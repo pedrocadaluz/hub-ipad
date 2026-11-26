@@ -76,7 +76,8 @@ def test_estado_demo_bate_com_contrato(tmp_path):
         assert status == 200
         assert {'gerado_em', 'pc', 'cotas', 'foco', 'servicos'} <= value.keys()
         assert len(value['pc']['valor']['cpu']['historico']) == 60
-        assert value['foco']['estado'] == 'oculto'
+        assert value['foco']['estado'] == 'ok'
+        assert value['foco']['valor']['itens']
     finally:
         server.shutdown()
         server.server_close()
@@ -137,19 +138,21 @@ def test_todos_os_detalhes_demo_cobrem_o_contrato(tmp_path):
         server.server_close()
 
 
-def test_demo_revela_foco_e_logs_apenas_com_privacidade_habilitada(tmp_path):
+def test_privacidade_controla_somente_logs_no_demo(tmp_path):
     server, _ = setup_server(tmp_path)
     try:
         _, cookie, _ = request(server, '/?t=qr-demo-token')
         session = cookie.split(';')[0]
-        assert json.loads(request(server, '/api/estado', session)[2])['foco']['estado'] == 'oculto'
-        request(server, '/api/privacidade', session, 'PUT', {'foco': True, 'logs': True})
+        assert json.loads(request(server, '/api/estado', session)[2])['foco']['estado'] == 'ok'
+        assert json.loads(request(server, '/api/privacidade', session)[2]) == {'logs': False}
+        request(server, '/api/privacidade', session, 'PUT', {'foco': False, 'logs': True})
         estado = json.loads(request(server, '/api/estado', session)[2])
         render = json.loads(request(server, '/api/detalhe/servico/render', session)[2])
         assert estado['foco']['estado'] == 'ok'
         assert estado['foco']['valor']['itens']
         assert render['logs']
         assert render['logs_privados'] is False
+        assert json.loads(request(server, '/api/privacidade', session)[2]) == {'logs': True}
     finally:
         server.shutdown()
         server.server_close()

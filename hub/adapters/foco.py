@@ -10,9 +10,7 @@ class FocoAdapter(Adapter):
         configured = path or os.environ.get('HUB_FOCO_ARQUIVO')
         self.path = Path(configured) if configured else None
 
-    def coletar(self, revelado=False):
-        if not revelado:
-            return {'estado': 'oculto', 'valor': {'itens': []}}
+    def coletar(self):
         if self.path is None:
             return {'estado': 'sem_dados', 'valor': {'itens': []}}
         try:
@@ -26,4 +24,4 @@ class FocoAdapter(Adapter):
                 items.append(stripped.lstrip('-*+ ').strip())
                 if len(items) == 6:
                     break
-        return {'estado': 'ok' if items else 'sem_dados', 'valor': {'itens': items}}
+        return {'estado': 'ok', 'valor': {'itens': items}}

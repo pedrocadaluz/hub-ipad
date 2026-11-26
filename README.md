@@ -65,14 +65,14 @@ Claude Code pode gravar os percentuais e horários de reset enviados à statusli
 
 O adaptador do Codex lê incrementalmente os eventos de limite em `~/.codex/sessions`. Não grava nem exibe prompts ou conteúdo de sessão. Os limites do Antigravity ficam `sem_dados`: não há formato local ou API de consulta documentado pelo produto. Veja [docs/agy-cota.md](docs/agy-cota.md).
 
-O foco semanal começa oculto e só é lido quando a privacidade é revelada. Logs de Render e Vercel também começam ocultos. Quando revelados, mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e o estado de privacidade apenas em memória.
+O foco semanal é entregue sempre que `HUB_FOCO_ARQUIVO` aponta para um arquivo legível; sem arquivo configurado ou legível, o estado é `sem_dados`. Logs de Render e Vercel começam ocultos e só são entregues quando a privacidade de logs é habilitada. As mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e a preferência de logs apenas em memória.
 
 ## API local
 
 - `GET /api/estado`: métricas, cotas, foco e resumo dos serviços.
 - `GET /api/detalhe/cota/{claude|codex|antigravity|outras}` e `GET /api/detalhe/servico/{github|render|vercel|supabase}`: detalhes sob demanda.
 - `GET/PUT /api/layout`: lê ou salva a ordem e visibilidade dos blocos em `%APPDATA%\hub-ipad\layout.json`.
-- `GET/PUT /api/privacidade`: controla revelação de foco e logs na sessão atual.
+- `GET/PUT /api/privacidade`: controla somente a revelação de logs na sessão atual.
 
 A primeira visita precisa do token temporário do QR, que vira um cookie de sessão. As rotas recusam clientes que não estejam em endereços locais. O servidor não executa ações nos serviços conectados.
 

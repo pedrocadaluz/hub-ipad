@@ -50,9 +50,13 @@ def test_antigravity_sem_fonte_publica_devolve_sem_dados():
     assert AntigravityQuotaAdapter().coletar()['estado'] == 'sem_dados'
 
 
-def test_foco_oculto_ate_privacidade_revelada(tmp_path):
+def test_foco_fica_disponivel_sem_privacidade(tmp_path):
     path = tmp_path / 'foco.md'
     path.write_text('- item um\n- item dois\n')
     adapter = FocoAdapter(path=path)
-    assert adapter.coletar(revelado=False)['estado'] == 'oculto'
-    assert adapter.coletar(revelado=True)['valor']['itens'] == ['item um', 'item dois']
+    assert adapter.coletar()['estado'] == 'ok'
+    assert adapter.coletar()['valor']['itens'] == ['item um', 'item dois']
+
+
+def test_foco_sem_arquivo_configurado_devolve_sem_dados():
+    assert FocoAdapter(path=None).coletar()['estado'] == 'sem_dados'

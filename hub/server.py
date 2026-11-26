@@ -33,7 +33,7 @@ def criar(config, store, demo=False, collector=None):
     data_dir = Path(config.data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     sessions = set()
-    privacy = {'foco': False, 'logs': False}
+    privacy = {'logs': False}
     layout_file = data_dir / 'layout.json'
     default_layout = {'versao': 1, 'blocos': [{'id': name, 'visivel': True, 'ordem': i + 1} for i, name in enumerate(['cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'])]}
     try:
@@ -101,7 +101,7 @@ def criar(config, store, demo=False, collector=None):
             if not self._autorizado():
                 return
             if parsed.path == '/api/estado' and self.command == 'GET':
-                data = demo_data.demo_estado(privacy['foco']) if demo else self._estado_atual()
+                data = demo_data.demo_estado() if demo else self._estado_atual()
                 self._send(200, data)
             elif parsed.path.startswith('/api/detalhe/cota/'):
                 key = parsed.path.rsplit('/', 1)[-1]
@@ -150,14 +150,7 @@ def criar(config, store, demo=False, collector=None):
             quota_states = [p['estado'] for p in providers]
             cotas_state = 'ok' if 'ok' in quota_states else ('velho' if 'velho' in quota_states else 'sem_dados')
             cotas = {'estado': cotas_state, 'atualizado_em': None, 'valor': {'provedores': providers, 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'}}}
-            if privacy['foco'] and collector:
-                adapter = next((a for a in collector.adapters if a.id == 'foco'), None)
-                focus_value = adapter.coletar(revelado=True) if adapter else {'estado': 'sem_dados', 'valor': {'itens': []}}
-                foco = {'estado': focus_value.get('estado'), 'atualizado_em': datetime.now(timezone.utc).isoformat(), 'valor': focus_value.get('valor', {'itens': []})}
-            elif privacy['foco']:
-                foco = self._block('foco')
-            else:
-                foco = {'estado': 'oculto', 'atualizado_em': None, 'valor': {'itens': []}}
+            foco = self._block('foco', {'itens': []})
             services = []
             for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]:
                 block = self._block(sid)
@@ -213,7 +206,6 @@ def criar(config, store, demo=False, collector=None):
                 layout_file.write_text(json.dumps(layout, ensure_ascii=False), encoding='utf-8')
                 self._send(200, layout)
             elif parsed.path == '/api/privacidade' and isinstance(value, dict):
-                privacy['foco'] = bool(value.get('foco', False))
                 privacy['logs'] = bool(value.get('logs', False))
                 self._send(200, privacy)
             else:

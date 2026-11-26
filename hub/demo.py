@@ -1,7 +1,7 @@
 ﻿from datetime import datetime, timedelta, timezone
 
 
-def demo_estado(foco_revelado=False):
+def demo_estado():
     now = datetime.now(timezone.utc).isoformat()
     return {
         'gerado_em': now,
@@ -18,7 +18,7 @@ def demo_estado(foco_revelado=False):
                 {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Janela de sessão', 'pct': 12, 'estado': 'ok'},
             ], 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'},
         }},
-        'foco': {'estado': 'ok' if foco_revelado else 'oculto', 'atualizado_em': now, 'valor': {'itens': ['Revisar métricas do projeto', 'Preparar reunião de produto']} if foco_revelado else {'itens': []}},
+        'foco': {'estado': 'ok', 'atualizado_em': now, 'valor': {'itens': ['Revisar métricas do projeto', 'Preparar reunião de produto']}},
         'servicos': {'estado': 'ok', 'atualizado_em': now, 'valor': [
             {'id': 'github', 'nome': 'GitHub', 'status': 'ok', 'resumo': '2 PRs abertos; CI verde'},
             {'id': 'render', 'nome': 'Render', 'status': 'ok', 'resumo': '3 serviços ativos'},
