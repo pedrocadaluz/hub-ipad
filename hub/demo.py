@@ -36,7 +36,7 @@ def demo_github_lista(selecao=None):
 
 
 def _fixture_prisma(nome):
-    path = Path(__file__).resolve().parents[2] / 'frontend' / 'web' / 'demo' / f'{nome}.json'
+    path = Path(__file__).resolve().parent.parent / 'web' / 'demo' / f'{nome}.json'
     try:
         return json.loads(path.read_text(encoding='utf-8'))
     except (OSError, ValueError):

@@ -37,6 +37,7 @@ def test_main_reutiliza_token_persistido_e_entrega_store_ao_servidor(monkeypatch
 
     assert captured['config'].token == 'token-persistido'
     assert captured['kwargs']['qr_token_store'].path == data_dir / 'sessao.json'
+    assert captured['kwargs']['local_ip'] == '127.0.0.1'
     assert captured['window'][2] == 'token-persistido'
 
 

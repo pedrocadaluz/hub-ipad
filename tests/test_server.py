@@ -1,5 +1,6 @@
 ﻿import http.client
 import json
+import socket
 import threading
 from datetime import datetime
 from pathlib import Path
@@ -20,18 +21,157 @@ def setup_server(tmp_path):
     return server, thread
 
 
-def request(server, path, cookie=None, method='GET', body=None):
-    conn = http.client.HTTPConnection('127.0.0.1', server.server_port)
+def request(server, path, cookie=None, method='GET', body=None, extra_headers=None):
+    conn = http.client.HTTPConnection('127.0.0.1', server.server_port, timeout=4)
     headers = {}
     if cookie:
         headers['Cookie'] = cookie
     if body is not None:
         headers['Content-Type'] = 'application/json'
+    if extra_headers:
+        headers.update(extra_headers)
     conn.request(method, path, json.dumps(body) if body is not None else None, headers)
     response = conn.getresponse()
     result = response.status, response.getheader('Set-Cookie'), response.read()
     conn.close()
     return result
+
+
+def test_host_desconhecido_e_bloqueado(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        assert request(server, '/?t=qr-demo-token', extra_headers={'Host': 'evil.example'})[0] == 403
+        assert request(server, '/?t=qr-demo-token', extra_headers={'Host': f'localhost:{server.server_port}'})[0] == 200
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_host_ip_local_anunciado_e_permitido(tmp_path):
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='qr-demo-token', senha='pw', data_dir=tmp_path)
+    server = criar(config, Store(), demo=True, local_ip='192.168.1.45')
+    thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+    try:
+        headers = {'Host': f'192.168.1.45:{server.server_port}'}
+        assert request(server, '/?t=qr-demo-token', extra_headers=headers)[0] == 200
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_put_bloqueia_origin_e_sec_fetch_site_cross_site(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        cookie = cookie.split(';')[0]
+        assert request(server, '/api/privacidade', cookie, 'PUT', {'logs': True}, {'Origin': 'http://evil.example'})[0] == 403
+        assert request(server, '/api/privacidade', cookie, 'PUT', {'logs': True}, {'Origin': f'http://127.0.0.1:{server.server_port}/nao-origem'})[0] == 403
+        assert request(server, '/api/privacidade', cookie, 'PUT', {'logs': True}, {'Sec-Fetch-Site': 'cross-site'})[0] == 403
+        assert request(server, '/api/privacidade', cookie, 'PUT', {'logs': True}, {'Origin': f'http://127.0.0.1:{server.server_port}', 'Sec-Fetch-Site': 'same-origin'})[0] == 200
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_ip_mapeado_ipv4_respeita_restricao_privada():
+    from hub.server import ip_privado
+    assert ip_privado('::ffff:127.0.0.1')
+    assert not ip_privado('::ffff:8.8.8.8')
+
+
+@pytest.mark.parametrize('length', ['-1', 'invalido'])
+def test_content_length_invalido_retorna_400(tmp_path, length):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        conn = http.client.HTTPConnection('127.0.0.1', server.server_port)
+        conn.putrequest('PUT', '/api/privacidade')
+        conn.putheader('Cookie', cookie.split(';')[0])
+        conn.putheader('Content-Length', length)
+        conn.endheaders()
+        conn.sock.shutdown(socket.SHUT_WR)
+        response = conn.getresponse()
+        assert response.status == 400
+        response.read(); conn.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_layout_descarta_chaves_extras_e_valida_tipos(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        cookie = cookie.split(';')[0]
+        value = {'versao': 1, 'blocos': [{'id': 'foco', 'visivel': True, 'ordem': 1, 'payload': '<script>'}]}
+        assert request(server, '/api/layout', cookie, 'PUT', value)[0] == 200
+        assert json.loads(request(server, '/api/layout', cookie)[2])['blocos'] == [{'id': 'foco', 'visivel': True, 'ordem': 1}]
+        for invalid in (
+            {'versao': 1, 'blocos': [{'id': 'foco', 'visivel': 'sim', 'ordem': 1}]},
+            {'versao': 1, 'blocos': [{'id': 'foco', 'visivel': True, 'ordem': True}]},
+            {'versao': 1, 'blocos': [{'id': 'desconhecido', 'visivel': True, 'ordem': 1}]},
+        ):
+            assert request(server, '/api/layout', cookie, 'PUT', invalid)[0] == 400
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_sessao_tem_limite_de_50(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        cookies = []
+        for _ in range(51):
+            _, cookie, _ = request(server, '/?t=qr-demo-token')
+            cookies.append(cookie.split(';')[0])
+        assert server.session_count() == 50
+        assert request(server, '/api/estado', cookies[0])[0] == 401
+        assert request(server, '/api/estado', cookies[-1])[0] == 200
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_sessao_expira_apos_ttl(tmp_path):
+    from hub.server import criar
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='qr-demo-token', senha='pw', data_dir=tmp_path)
+    server = criar(config, Store(), demo=True, session_ttl_s=0.01)
+    thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        import time; time.sleep(0.02)
+        assert request(server, '/api/estado', cookie.split(';')[0])[0] == 401
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_estatico_recusa_symlink_e_diretorio(tmp_path, monkeypatch):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        original = Path.is_symlink
+        with monkeypatch.context() as context:
+            context.setattr(Path, 'is_symlink', lambda path: path.name == 'github.json' or original(path))
+            assert request(server, '/demo/github.json', cookie.split(';')[0])[0] == 403
+        assert request(server, '/css/', cookie.split(';')[0])[0] == 404
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_limite_de_conexoes_concorrentes_devolve_503(tmp_path):
+    server, _ = setup_server(tmp_path)
+    sockets = []
+    try:
+        for _ in range(server.max_concurrent_connections):
+            conn = socket.create_connection(('127.0.0.1', server.server_port), timeout=2)
+            conn.sendall(f'GET / HTTP/1.1\r\nHost: localhost:{server.server_port}\r\n'.encode())
+            sockets.append(conn)
+        import time
+        deadline = time.monotonic() + 2
+        while server._connection_slots._value and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert server._connection_slots._value == 0
+        excess = socket.create_connection(('127.0.0.1', server.server_port), timeout=2)
+        assert excess.recv(128).startswith(b'HTTP/1.1 503')
+        excess.close()
+    finally:
+        for conn in sockets:
+            conn.close()
+        server.shutdown(); server.server_close()
 
 
 def test_sem_sessao_401(tmp_path):
@@ -117,7 +257,7 @@ def test_demo_server_tem_paridade_com_web_demo(tmp_path):
         _, cookie, _ = request(server, '/?t=qr-demo-token')
         session = cookie.split(';')[0]
         request(server, '/api/privacidade', session, 'PUT', {'logs': True})
-        demo_path = Path(__file__).parents[2] / 'frontend' / 'web' / 'demo'
+        demo_path = Path(__file__).parents[1] / 'web' / 'demo'
         def conferir(backend, prisma):
             if isinstance(prisma, dict):
                 assert isinstance(backend, dict) and backend.keys() == prisma.keys()
@@ -277,7 +417,7 @@ def test_token_na_url_serve_painel(tmp_path):
     server, _ = setup_server(tmp_path)
     try:
         status, cookie, body = request(server, '/?t=qr-demo-token')
-        index_path = Path(__file__).parents[2] / 'frontend' / 'web' / 'index.html'
+        index_path = Path(__file__).parents[1] / 'web' / 'index.html'
         assert status == 200
         assert body == index_path.read_bytes()
         assert cookie and 'hub_sessao=' in cookie
@@ -301,7 +441,7 @@ def test_sem_token_na_url_com_cookie_serve_painel(tmp_path):
     try:
         _, cookie, _ = request(server, '/?t=qr-demo-token')
         status, _, body = request(server, '/', cookie.split(';')[0])
-        index_path = Path(__file__).parents[2] / 'frontend' / 'web' / 'index.html'
+        index_path = Path(__file__).parents[1] / 'web' / 'index.html'
         assert status == 200
         assert body == index_path.read_bytes()
     finally:
@@ -420,3 +560,17 @@ def test_privacidade_controla_somente_logs_no_demo(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_demo_fixture_usa_arquivos_do_repositorio(monkeypatch, tmp_path):
+    from hub import demo as demo_data
+    from hub.demo import _fixture_prisma
+    repo = tmp_path / 'repo'
+    local = repo / 'web' / 'demo' / 'github.json'
+    external = tmp_path / 'frontend' / 'web' / 'demo' / 'github.json'
+    local.parent.mkdir(parents=True)
+    external.parent.mkdir(parents=True)
+    local.write_text('{"fonte":"repo"}', encoding='utf-8')
+    external.write_text('{"fonte":"externa"}', encoding='utf-8')
+    monkeypatch.setattr(demo_data, '__file__', str(repo / 'hub' / 'demo.py'))
+    assert _fixture_prisma('github') == {'fonte': 'repo'}

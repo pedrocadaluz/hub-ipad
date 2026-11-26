@@ -177,7 +177,7 @@ def main(argv=None):
         VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
         SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]
     collector = None if args.demo else Collector(adapters, store)
-    server = criar(cfg, store, demo=args.demo, collector=collector, qr_token_store=qr_token_store)
+    server = criar(cfg, store, demo=args.demo, collector=collector, qr_token_store=qr_token_store, local_ip=ip)
     try:
         abrir_janela(server, ip, cfg.token, collector.iniciar if collector else None, args.demo)
     finally:

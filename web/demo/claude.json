@@ -1,0 +1,32 @@
+{
+  "id": "claude",
+  "nome": "Claude Code",
+  "plano": "Max",
+  "grupos": [
+    {
+      "titulo": "Limites do plano",
+      "itens": [
+        {
+          "nome": "Sessão",
+          "pct": 2,
+          "reinicia_em": "2026-11-26T15:30:00-03:00"
+        },
+        {
+          "nome": "Semanal",
+          "pct": 47,
+          "reinicia_em": "2026-11-27T00:00:00-03:00"
+        }
+      ]
+    },
+    {
+      "titulo": "Fable",
+      "itens": [
+        {
+          "nome": "Semanal",
+          "pct": 5,
+          "reinicia_em": "2026-11-27T00:00:00-03:00"
+        }
+      ]
+    }
+  ]
+}

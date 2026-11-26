@@ -1,0 +1,198 @@
+{
+  "projeto": "projeto-principal",
+  "projeto_ref": "proj-principal",
+  "status": "aviso",
+  "compute": "NANO",
+  "ultima_migration": "137_integracoes...",
+  "ultimo_backup": null,
+  "recursos": {
+    "cpu_pct": 2,
+    "disco_pct": 17,
+    "ram_pct": 49,
+    "conexoes": [
+      6,
+      60
+    ]
+  },
+  "servicos": {
+    "postgres": {
+      "avisos": 1,
+      "erros": 0,
+      "serie": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        2,
+        1,
+        0,
+        0
+      ]
+    },
+    "edge_functions": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    },
+    "auth": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    },
+    "storage": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    },
+    "realtime": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    }
+  },
+  "avisos_seguranca": [
+    {
+      "mensagem": "Proteção contra senhas vazadas desativada"
+    }
+  ],
+  "projetos_disponiveis": [
+    {
+      "ref": "proj-principal",
+      "nome": "projeto-principal"
+    },
+    {
+      "ref": "proj-dev",
+      "nome": "projeto-dev"
+    }
+  ],
+  "projetos": {
+    "proj-principal": {
+      "projeto": "projeto-principal",
+      "projeto_ref": "proj-principal",
+      "status": "aviso",
+      "compute": "NANO",
+      "ultima_migration": "137_integracoes...",
+      "ultimo_backup": null,
+      "recursos": {
+        "cpu_pct": 2,
+        "disco_pct": 17,
+        "ram_pct": 49,
+        "conexoes": [
+          6,
+          60
+        ]
+      },
+      "servicos": {
+        "postgres": {
+          "avisos": 1,
+          "erros": 0,
+          "serie": [
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            2,
+            1,
+            0,
+            0
+          ]
+        },
+        "edge_functions": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        },
+        "auth": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        },
+        "storage": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        },
+        "realtime": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        }
+      },
+      "avisos_seguranca": [
+        {
+          "mensagem": "Proteção contra senhas vazadas desativada"
+        }
+      ]
+    },
+    "proj-dev": {
+      "projeto": "projeto-dev",
+      "projeto_ref": "proj-dev",
+      "status": "ok",
+      "compute": "MICRO",
+      "ultima_migration": "142_novos_campos...",
+      "ultimo_backup": "há 3 h",
+      "recursos": {
+        "cpu_pct": 1,
+        "disco_pct": 9,
+        "ram_pct": 26,
+        "conexoes": [
+          2,
+          60
+        ]
+      },
+      "servicos": {
+        "postgres": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "edge_functions": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        },
+        "auth": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        },
+        "storage": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        },
+        "realtime": {
+          "avisos": 0,
+          "erros": 0,
+          "serie": []
+        }
+      },
+      "avisos_seguranca": [
+        {
+          "mensagem": "Todas as políticas de RLS e MFA ativas"
+        }
+      ]
+    }
+  }
+}

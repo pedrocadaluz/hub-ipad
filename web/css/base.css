@@ -1,0 +1,815 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.4;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+}
+
+/* Números tabulares padrão para métricas */
+.tabular-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+#app {
+  width: 1024px;
+  height: 768px;
+  position: relative;
+  margin: 0 auto;
+  overflow: hidden;
+  background-color: var(--bg-canvas);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+#dashboard-root {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 12px 16px;
+  gap: 10px;
+  transition: transform 200ms ease, opacity 200ms ease;
+  transform-origin: center center;
+  touch-action: manipulation;
+  overscroll-behavior: none;
+}
+
+#dashboard-root.is-dimmed {
+  transform: scale(0.975);
+  opacity: 0.55;
+  filter: brightness(0.7);
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   1. CABEÇALHO
+   ========================================================================== */
+.dashboard-header {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  flex-shrink: 0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.brand-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--status-ok);
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.status-dot.warn {
+  background-color: var(--status-warn);
+}
+
+.status-dot.error {
+  background-color: var(--status-error);
+}
+
+.status-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+}
+
+.btn-layout {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.btn-layout:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.btn-layout svg {
+  width: 14px;
+  height: 14px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  fill: none;
+}
+
+/* ==========================================================================
+   PAINÉIS BÁSICOS
+   ========================================================================== */
+.card-panel {
+  background-color: var(--bg-panel);
+  border: var(--border-width) solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: var(--padding-panel);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.card-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+/* ==========================================================================
+   2. FAIXA DO COMPUTADOR (4 cartões)
+   ========================================================================== */
+.row-pc {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: var(--gap-grid);
+  height: 144px;
+  flex-shrink: 0;
+}
+
+.card-cpu, .card-memory, .card-network, .card-disk-battery {
+  justify-content: space-between;
+}
+
+.metric-body {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex: 1;
+}
+
+.metric-ring-wrap {
+  width: 64px;
+  height: 64px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.metric-ring-wrap svg {
+  transform: rotate(-90deg);
+  width: 64px;
+  height: 64px;
+}
+
+.metric-ring-inner {
+  position: absolute;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  text-align: center;
+}
+
+.metric-value-large {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  line-height: 1;
+}
+
+.metric-sparkline {
+  width: 100%;
+  height: 20px;
+  margin-top: 4px;
+}
+
+.metric-sparkline svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Cartão Memória */
+.metric-fraction {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* Cartão Internet */
+.net-rates {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.net-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.net-header {
+  display: flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-primary);
+  gap: 4px;
+}
+
+.net-bar-track {
+  width: 100%;
+  height: 4px;
+  background-color: var(--track-bar);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.net-bar-fill {
+  height: 100%;
+  background-color: var(--status-ok);
+  border-radius: 2px;
+  transition: width 200ms ease;
+}
+
+/* Cartão Disco e Bateria */
+.card-disk-battery {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px 16px;
+}
+
+.disk-section, .battery-section {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.disk-header, .battery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.disk-bar-track {
+  width: 100%;
+  height: 5px;
+  background-color: var(--track-bar);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.disk-bar-fill {
+  height: 100%;
+  background-color: var(--status-ok);
+  border-radius: 3px;
+  transition: width 200ms ease;
+}
+
+.battery-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.battery-bolt {
+  width: 14px;
+  height: 18px;
+  fill: var(--status-ok);
+}
+
+.battery-pct-large {
+  font-family: var(--font-mono);
+  font-size: 26px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.disk-battery-divider {
+  width: 100%;
+  height: 1px;
+  background-color: var(--border-color);
+  margin: 6px 0;
+}
+
+/* ==========================================================================
+   3. FAIXA DO MEIO: COTAS DE IA E FOCO DA SEMANA
+   ========================================================================== */
+.row-middle {
+  display: grid;
+  grid-template-columns: 3fr 1fr;
+  gap: var(--gap-grid);
+  flex: 1;
+  min-height: 0;
+}
+
+/* Painel Cotas de IA */
+.card-cotas {
+  padding: 18px 20px;
+}
+
+.cotas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.cota-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.cota-row:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.04);
+}
+
+.cota-row.is-active {
+  border-color: var(--accent-orange);
+  background-color: rgba(232, 131, 58, 0.05);
+}
+
+.cota-icon {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cota-info {
+  display: flex;
+  flex-direction: column;
+  width: 110px;
+  flex-shrink: 0;
+}
+
+.cota-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.cota-sub {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.cota-bar-track {
+  flex: 1;
+  height: 6px;
+  background-color: var(--track-bar);
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 0 4px;
+}
+
+.cota-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 200ms ease;
+}
+
+.cota-val {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  width: 38px;
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.cota-arrow {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+/* Linha Outras Cotas */
+.cota-outras {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  margin-top: 4px;
+  transition: background-color 150ms ease;
+}
+
+.cota-outras:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+}
+
+.cota-outras-icon {
+  width: 24px;
+  height: 24px;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cota-outras-info {
+  flex: 1;
+}
+
+.cota-outras-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.cota-outras-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Painel Foco da Semana (Compacto no Dashboard) */
+.card-foco {
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.card-foco:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.card-foco:active {
+  border-color: var(--accent-orange);
+}
+
+.foco-compact-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: auto;
+  margin-bottom: auto;
+}
+
+.foco-compact-semana {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.foco-compact-arrow {
+  font-size: 20px;
+  color: var(--text-secondary);
+  transition: transform 150ms ease, color 150ms ease;
+  line-height: 1;
+}
+
+.card-foco:hover .foco-compact-arrow {
+  color: var(--text-primary);
+  transform: translateX(3px);
+}
+  height: 12px;
+  fill: currentColor;
+}
+
+.btn-foco-toggle {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  border-radius: var(--radius-xs);
+  padding: 4px 10px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+
+.btn-foco-toggle:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   4. FAIXA DE SERVIÇOS (4 cartões)
+   ========================================================================== */
+.section-services {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.section-services-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  padding-left: 2px;
+}
+
+.row-services {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr 1fr;
+  gap: var(--gap-grid);
+  height: 104px;
+}
+
+.service-card {
+  cursor: pointer;
+  padding: 16px 18px;
+  justify-content: space-between;
+  transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.service-card:hover {
+  background-color: rgba(255, 255, 255, 0.02);
+  border-color: var(--border-light);
+}
+
+.service-card.is-active {
+  border-color: var(--accent-orange);
+}
+
+.service-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.service-logo {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-primary);
+}
+
+.service-name {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.service-summary {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 6px;
+}
+
+/* ==========================================================================
+   5. MODO DE EDIÇÃO DE LAYOUT
+   ========================================================================== */
+.edit-mode-active .card-panel,
+.edit-mode-active .service-card,
+.edit-mode-active #section-services {
+  border-style: dashed;
+  border-color: var(--accent-orange);
+  position: relative;
+}
+
+.edit-mode-active #section-services {
+  border-width: 1px;
+  border-radius: var(--radius-panel);
+  padding: 30px 10px 10px 10px;
+}
+
+.edit-control-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 26px;
+  background-color: rgba(30, 26, 23, 0.95);
+  border-bottom: 1px solid var(--accent-orange);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  z-index: 20;
+  border-top-left-radius: var(--radius-panel);
+  border-top-right-radius: var(--radius-panel);
+}
+
+.edit-control-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent-orange);
+}
+
+.edit-control-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-edit-action {
+  width: 22px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+  border-radius: var(--radius-xs);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.btn-edit-action:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  border-color: var(--text-secondary);
+}
+
+.btn-edit-toggle {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-transform: uppercase;
+}
+
+.btn-edit-toggle.is-visible {
+  background-color: rgba(111, 165, 122, 0.15);
+  color: var(--status-ok);
+  border-color: var(--status-ok);
+}
+
+.btn-edit-toggle.is-hidden {
+  background-color: rgba(255, 255, 255, 0.04);
+  color: var(--text-secondary);
+  border-color: var(--border-color);
+}
+
+.is-block-hidden {
+  opacity: 0.35 !important;
+  filter: grayscale(0.5);
+}
+
+.btn-layout.is-editing {
+  color: var(--accent-orange) !important;
+  border: 1px solid var(--accent-orange) !important;
+  background-color: rgba(232, 131, 58, 0.1) !important;
+}
+
+.btn-restaurar-layout {
+  color: var(--text-secondary) !important;
+  border: 1px solid var(--border-color) !important;
+  background-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+.btn-restaurar-layout:hover {
+  color: var(--text-primary) !important;
+  border-color: var(--text-secondary) !important;
+}
+
+/* ==========================================================================
+   TELA DE SESSÃO EXPIRADA (401)
+   ========================================================================== */
+.session-expired-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 200;
+  background-color: var(--bg-canvas);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fadeIn 200ms ease;
+}
+
+.session-expired-card {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 36px 40px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 380px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+}
+
+.session-expired-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background-color: rgba(232, 163, 74, 0.1);
+  border: 1px solid rgba(232, 163, 74, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--status-warn);
+  margin-bottom: 4px;
+}
+
+.session-expired-title {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-primary);
+  letter-spacing: -0.01em;
+}
+
+.session-expired-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}

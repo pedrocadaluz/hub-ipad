@@ -1,0 +1,990 @@
+/* ==========================================================================
+   GLANCE MODAL (Efeito Zen Browser)
+   Painel flutuante grande (~84% x 88%) sobre dashboard escurecido e discretamente escalado.
+   Um único botão fechar circular (X) posicionado fora do painel no canto superior direito.
+   ========================================================================== */
+
+.glance-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease;
+}
+
+.glance-overlay.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.glance-backdrop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(20, 17, 15, 0.65);
+  cursor: pointer;
+}
+
+.glance-container {
+  position: relative;
+  width: 860px; /* ~84% de 1024 */
+  height: 676px; /* ~88% de 768 */
+  z-index: 2;
+  transform: translateY(12px) scale(0.99);
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glance-overlay.is-open .glance-container {
+  transform: translateY(0) scale(1);
+}
+
+/* Botão único circular X fora do painel */
+.glance-close-btn {
+  position: absolute;
+  top: 0;
+  right: -44px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: #24201D;
+  border: 1px solid var(--border-color);
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+.glance-close-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+  background-color: #2C2622;
+}
+
+.glance-close-btn svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glance-panel {
+  width: 100%;
+  height: 100%;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 20px 24px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7), 0 6px 16px rgba(0, 0, 0, 0.4);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Cabeçalho padrão do Glance */
+.glance-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+
+.glance-header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.glance-header-icon {
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.glance-header-titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.glance-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.glance-subtitle {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.glance-content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* ==========================================================================
+   ESTILOS DE GLANCE: COTAS DE IA
+   ========================================================================== */
+.glance-quota-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 4px 0;
+}
+
+.glance-quota-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.glance-quota-section-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 6px;
+}
+
+.glance-quota-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+}
+
+.glance-quota-row-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.glance-quota-row-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.glance-quota-row-pct {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.glance-quota-row-bottom {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   ESTILOS DE GLANCE: GITHUB
+   ========================================================================== */
+.glance-github-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.glance-table-wrap {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+}
+
+.glance-repos-table-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.glance-table-scroll-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar,
+.glance-selector-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar-track,
+.glance-selector-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 3px;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar-thumb,
+.glance-selector-list::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 3px;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar-thumb:hover,
+.glance-selector-list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+.glance-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.glance-outline-btn {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: all 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glance-outline-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.glance-btn-primary {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #14110F;
+  background-color: var(--text-primary);
+  border: 1px solid var(--text-primary);
+  border-radius: var(--radius-xs);
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: opacity 150ms ease, background-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glance-btn-primary:hover {
+  background-color: #FFFFFF;
+}
+
+.glance-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.glance-btn-xs {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 150ms ease;
+}
+
+.glance-btn-xs:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Painel de seleção de repositórios */
+.glance-repos-selector-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.glance-selector-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.glance-selector-counter {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.glance-selector-warning {
+  font-size: 11px;
+  color: var(--status-warn);
+  background-color: rgba(232, 163, 74, 0.1);
+  border: 1px solid rgba(232, 163, 74, 0.3);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.glance-selector-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.glance-search-input {
+  flex: 1;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  padding: 6px 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.glance-search-input:focus {
+  border-color: var(--border-light);
+}
+
+.glance-selector-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glance-selector-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.glance-repo-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glance-repo-item:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.glance-repo-item.is-selected {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.glance-repo-item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.glance-repo-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-orange);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.glance-repo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.glance-repo-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glance-repo-name {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance-repo-priv-badge {
+  font-size: 9px;
+  font-weight: 500;
+  padding: 1px 4px;
+  background-color: rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.glance-repo-meta-row {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.glance-selector-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.glance-selector-empty {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+  padding: 32px 0;
+}
+
+.glance-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.glance-table th {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.glance-table td {
+  padding: 12px 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.glance-badge-branch {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-radius: 4px;
+  color: var(--text-secondary);
+}
+
+.glance-prs-card {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.glance-prs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.glance-pr-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  border-radius: var(--radius-xs);
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+}
+
+.glance-pr-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.glance-pr-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* ==========================================================================
+   ESTILOS DE GLANCE: RENDER E VERCEL
+   ========================================================================== */
+.glance-split-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.glance-split-equal {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.glance-card-inner {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.glance-list-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.glance-service-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: var(--radius-xs);
+  background-color: rgba(255, 255, 255, 0.02);
+  border: 1px solid var(--border-color);
+}
+
+.glance-log-box {
+  background-color: #161311;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.log-line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.log-time {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.log-level {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 4px;
+  border-radius: 3px;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+
+.log-level.info {
+  background-color: rgba(255, 255, 255, 0.06);
+  color: var(--text-secondary);
+}
+
+.log-level.aviso {
+  background-color: rgba(232, 163, 74, 0.15);
+  color: var(--status-warn);
+}
+
+.log-level.erro {
+  background-color: rgba(200, 80, 62, 0.2);
+  color: var(--status-error);
+}
+
+.log-tag-mascarado {
+  font-size: 9px;
+  padding: 1px 4px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--text-secondary);
+  margin-left: 6px;
+}
+
+/* ==========================================================================
+   ESTILOS DE GLANCE: SUPABASE
+   ========================================================================== */
+.glance-supabase-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.supabase-tabs-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.supabase-tab-chip {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  padding: 4px 12px;
+  cursor: pointer;
+  transition: all 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.supabase-tab-chip:hover {
+  color: var(--text-primary);
+  border-color: var(--border-light);
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+.supabase-tab-chip.is-active {
+  color: #14110F;
+  background-color: var(--text-primary);
+  border-color: var(--text-primary);
+  font-weight: 600;
+}
+
+.supabase-body-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.supabase-tiles-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.supabase-tile {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.supabase-tile-label {
+  font-size: 9.5px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.supabase-tile-val {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.supabase-resources-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+  padding: 0 2px;
+}
+
+.supabase-services-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  height: 250px;
+  flex-shrink: 0;
+}
+
+.supabase-service-tile {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.supabase-service-title {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.supabase-counters {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 8px 0;
+}
+
+.supabase-counter-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+}
+
+.supabase-chart-placeholder {
+  font-size: 10px;
+  color: var(--text-muted);
+  text-align: center;
+  padding: 8px 0;
+  border-top: 1px dashed var(--border-color);
+}
+
+.supabase-mini-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 24px;
+  border-top: 1px solid var(--border-color);
+  padding-top: 4px;
+}
+
+.supabase-mini-bar {
+  flex: 1;
+  background-color: var(--status-warn);
+  border-radius: 1px;
+}
+
+.supabase-security-card {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.supabase-security-text {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.supabase-chip {
+  font-size: 11px;
+  color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.04);
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+}
+
+/* ==========================================================================
+   ESTILOS DE GLANCE: FOCO DA SEMANA
+   ========================================================================== */
+.glance-foco-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.glance-foco-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-right: 6px;
+}
+
+.glance-foco-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.glance-foco-scroll::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 3px;
+}
+
+.glance-foco-scroll::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 3px;
+}
+
+.glance-foco-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+.glance-foco-secao {
+  background-color: rgba(255, 255, 255, 0.015);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-panel);
+  padding: 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.glance-foco-secao-titulo {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+}
+
+.glance-foco-lista {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.glance-foco-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.glance-foco-item-main {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.glance-foco-item-num {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  width: 18px;
+  flex-shrink: 0;
+}
+
+.glance-foco-item-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary);
+  line-height: 1.4;
+}
+
+.glance-foco-subitens {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-left: 28px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border-color);
+}
+
+.glance-foco-subitem {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.4;
+  position: relative;
+}
+
+.glance-foco-empty {
+  color: var(--text-secondary);
+  font-size: 13px;
+  text-align: center;
+  padding: 40px 0;
+}

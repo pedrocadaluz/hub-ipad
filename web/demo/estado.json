@@ -1,0 +1,239 @@
+{
+  "gerado_em": "2026-11-26T11:30:00-03:00",
+  "pc": {
+    "estado": "ok",
+    "atualizado_em": "2026-11-26T11:30:00-03:00",
+    "valor": {
+      "cpu": {
+        "pct": 23,
+        "historico": [
+          18,
+          19,
+          21,
+          25,
+          23,
+          20,
+          22,
+          28,
+          24,
+          23,
+          22,
+          21,
+          19,
+          23,
+          27,
+          30,
+          26,
+          24,
+          23,
+          22,
+          21,
+          20,
+          19,
+          23,
+          24,
+          25,
+          22,
+          21,
+          23,
+          24,
+          26,
+          25,
+          23,
+          22,
+          20,
+          21,
+          24,
+          26,
+          28,
+          25,
+          23,
+          22,
+          21,
+          20,
+          22,
+          24,
+          25,
+          23,
+          21,
+          20,
+          22,
+          25,
+          27,
+          24,
+          22,
+          21,
+          23,
+          25,
+          24,
+          23
+        ]
+      },
+      "memoria": {
+        "pct": 61,
+        "usada_gb": 9.8,
+        "total_gb": 16.0
+      },
+      "internet": {
+        "down_mbps": 18.4,
+        "up_mbps": 2.1,
+        "hist_down": [
+          14.2,
+          15.1,
+          16.0,
+          15.8,
+          17.2,
+          19.1,
+          18.4,
+          20.2,
+          18.0,
+          17.5,
+          18.4,
+          18.4
+        ],
+        "hist_up": [
+          1.8,
+          1.9,
+          2.0,
+          2.1,
+          2.0,
+          2.2,
+          2.1,
+          2.3,
+          2.1,
+          2.0,
+          2.1,
+          2.1
+        ]
+      },
+      "disco": {
+        "pct": 48
+      },
+      "bateria": {
+        "pct": 87,
+        "carregando": true
+      }
+    }
+  },
+  "cotas": {
+    "estado": "ok",
+    "atualizado_em": "2026-11-26T11:30:00-03:00",
+    "valor": {
+      "provedores": [
+        {
+          "id": "claude",
+          "nome": "Claude Code",
+          "plano": "Max",
+          "rotulo": "Janela de 5 h",
+          "pct": 62,
+          "estado": "ok"
+        },
+        {
+          "id": "codex",
+          "nome": "Codex",
+          "plano": "Plus",
+          "rotulo": "Janela de sessão",
+          "pct": 45,
+          "estado": "ok"
+        },
+        {
+          "id": "antigravity",
+          "nome": "Antigravity",
+          "plano": null,
+          "rotulo": "Janela de sessão",
+          "pct": 12,
+          "estado": "ok"
+        }
+      ],
+      "outras": {
+        "rotulo": "GPT, Gemini, Fable e outras"
+      }
+    }
+  },
+  "foco": {
+    "estado": "ok",
+    "atualizado_em": "2026-11-26T11:30:00-03:00",
+    "valor": {
+      "titulo": "Foco da semana: 09/11 (seg) a 15/11 (dom)",
+      "semana": "09/11 a 15/11",
+      "secoes": [
+        {
+          "titulo": "As 4 linhas fixas",
+          "itens": [
+            {
+              "texto": "GPE / Mobile",
+              "subitens": [
+                "App do Corretor: v3 pronta para homologação",
+                "Testar sincronização offline em segundo plano"
+              ]
+            },
+            {
+              "texto": "EnviroLoop",
+              "subitens": [
+                "Pipeline de métricas e deploy automatizado",
+                "Relatório de emissões fechado para auditoria"
+              ]
+            },
+            {
+              "texto": "Faculdade (Ibmec DF)",
+              "subitens": [
+                "Entrega de estudo de caso de modelagem financeira",
+                "Preparação para seminário de governança"
+              ]
+            },
+            {
+              "texto": "Projetos Pessoais & Hub",
+              "subitens": [
+                "Hub iPad rodando em modo quiosque no mini 4",
+                "Glances de serviços com atualização em tempo real"
+              ]
+            }
+          ]
+        },
+        {
+          "titulo": "Prioridades da semana",
+          "itens": [
+            {
+              "texto": "Alinhamento com diretoria e aprovação de cronograma",
+              "subitens": []
+            },
+            {
+              "texto": "Revisão de segurança e rotação de tokens",
+              "subitens": []
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "servicos": {
+    "estado": "ok",
+    "atualizado_em": "2026-11-26T11:30:00-03:00",
+    "valor": [
+      {
+        "id": "github",
+        "nome": "GitHub",
+        "status": "ok",
+        "resumo": "2 PRs abertos · CI verde"
+      },
+      {
+        "id": "render",
+        "nome": "Render",
+        "status": "ok",
+        "resumo": "3 serviços no ar · deploy há 2 h"
+      },
+      {
+        "id": "supabase",
+        "nome": "Supabase",
+        "status": "aviso",
+        "resumo": "1 aviso de segurança"
+      },
+      {
+        "id": "vercel",
+        "nome": "Vercel",
+        "status": "ok",
+        "resumo": "Último deploy há 1 dia"
+      }
+    ]
+  }
+}

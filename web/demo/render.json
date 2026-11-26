@@ -1,0 +1,79 @@
+{
+  "servicos": [
+    {
+      "nome": "api-principal",
+      "estado": "no_ar",
+      "ultimo_deploy_em": "há 2 h"
+    },
+    {
+      "nome": "worker-diario",
+      "estado": "no_ar",
+      "ultimo_deploy_em": "há 2 h"
+    },
+    {
+      "nome": "front-web",
+      "estado": "no_ar",
+      "ultimo_deploy_em": "há 2 h"
+    }
+  ],
+  "deploys": [
+    {
+      "servico": "api-principal",
+      "estado": "concluido",
+      "em": "há 2 h"
+    },
+    {
+      "servico": "front-web",
+      "estado": "concluido",
+      "em": "há 1 dia"
+    },
+    {
+      "servico": "worker-diario",
+      "estado": "concluido",
+      "em": "há 2 dias"
+    }
+  ],
+  "logs": [
+    {
+      "hora": "11:28:14",
+      "nivel": "info",
+      "mensagem": "Serviço escutando na porta 8080"
+    },
+    {
+      "hora": "11:28:20",
+      "nivel": "info",
+      "mensagem": "Conexão com banco estabelecida (pool: 10)"
+    },
+    {
+      "hora": "11:28:45",
+      "nivel": "info",
+      "mensagem": "Health check OK 200 (12ms)"
+    },
+    {
+      "hora": "11:29:02",
+      "nivel": "aviso",
+      "mensagem": "cliente ***.***.***-34 tentou login sem MFA"
+    },
+    {
+      "hora": "11:29:15",
+      "nivel": "info",
+      "mensagem": "Webhook recebido de gateway de pagamento"
+    },
+    {
+      "hora": "11:29:33",
+      "nivel": "info",
+      "mensagem": "Job de limpeza executado (0 registros órfãos)"
+    },
+    {
+      "hora": "11:29:50",
+      "nivel": "info",
+      "mensagem": "Rota /api/estado consultada"
+    },
+    {
+      "hora": "11:30:00",
+      "nivel": "info",
+      "mensagem": "Métricas consolidadas com sucesso"
+    }
+  ],
+  "logs_privados": true
+}
