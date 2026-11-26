@@ -39,7 +39,7 @@ class VercelAdapter(ApiAdapter):
                     params = {'direction': 'backward', 'limit': 20}
                     team = '&' + urlencode({'teamId': self.team_id}) if self.team_id else ''
                     events = self._get_json(self.base_url + f"/v2/deployments/{rows[0].get('uid')}/events?" + urlencode(params) + team) or []
-                    logs = [{'hora': None, 'mensagem': mascarar(str(event.get('text', ''))[:160])} for event in events if event.get('type') == 'text']
+                    logs = [{'hora': None, 'mensagem': self.truncar(mascarar(str(event.get('text', ''))), 160)} for event in events if event.get('type') == 'text']
                 return {'deploys': output, 'log_build': logs, 'logs_privados': not revelado}
             except (PermissionError, RuntimeError) as error:
                 return self._error(error)

@@ -1,4 +1,4 @@
-﻿import json
+import json
 from datetime import datetime, timezone
 
 import pytest
@@ -88,3 +88,10 @@ def test_render_privacidade_nao_reusa_cache_aberto():
     assert private['logs']
     assert hidden['logs'] is None
     assert hidden['logs_privados'] is True
+from hub.adapters.api import ApiAdapter
+
+
+def test_trunca_texto_longo_com_reticencias():
+    value = ApiAdapter.truncar('x' * 200, 80)
+    assert len(value) == 80
+    assert value.endswith('...')

@@ -1,4 +1,4 @@
-﻿from email.message import Message
+from email.message import Message
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 import json
@@ -76,6 +76,11 @@ class ApiAdapter(Adapter):
     def _error(self, error):
         message = 'Acesso negado. Verifique a credencial e as permissões.' if isinstance(error, PermissionError) else str(error)
         return {'estado': 'erro', 'status': 'erro', 'resumo': message[:100]}
+
+    @staticmethod
+    def truncar(texto, limite=120):
+        value = str(texto or '')
+        return value if len(value) <= limite else value[:limite - 3] + '...'
 
     def _cached_detail(self, key, loader):
         now = time.monotonic()

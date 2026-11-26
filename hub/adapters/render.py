@@ -42,7 +42,7 @@ class RenderAdapter(ApiAdapter):
                         query = urlencode({'ownerId': self.owner_id, 'resource': sid, 'limit': 5})
                         log_rows = self._get_json(self.base_url + f'/logs?{query}') or []
                         for row in log_rows:
-                            logs.append({'hora': row.get('timestamp'), 'nivel': row.get('level', 'info').lower(), 'mensagem': mascarar(str(row.get('message', ''))[:160])})
+                            logs.append({'hora': row.get('timestamp'), 'nivel': row.get('level', 'info').lower(), 'mensagem': self.truncar(mascarar(str(row.get('message', ''))), 160)})
                 return {'servicos': services_out, 'deploys': deploys_out[:20], 'logs': logs if revelado else None, 'logs_privados': not revelado}
             except (PermissionError, RuntimeError) as error:
                 return self._error(error)

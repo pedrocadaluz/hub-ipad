@@ -57,9 +57,9 @@ class GitHubAdapter(ApiAdapter):
                     owner = repo.get('owner', {}).get('login', '')
                     name = repo.get('name', '')
                     pull_requests = self._pulls(repo)
-                    repos_out.append({'nome': repo.get('full_name', name), 'branch': repo.get('default_branch'), 'ultimo_push_em': repo.get('pushed_at'), 'prs_abertos': len(pull_requests), 'ci': self._ci(repo)})
+                    repos_out.append({'nome': self.truncar(repo.get('full_name', name), 80), 'branch': repo.get('default_branch'), 'ultimo_push_em': repo.get('pushed_at'), 'prs_abertos': len(pull_requests), 'ci': self._ci(repo)})
                     for pr in pull_requests[:10]:
-                        prs_out.append({'titulo': pr.get('title', '')[:120], 'repo': repo.get('full_name', name), 'aberto_em': pr.get('created_at'), 'ci': 'sem'})
+                        prs_out.append({'titulo': self.truncar(pr.get('title', ''), 120), 'repo': repo.get('full_name', name), 'aberto_em': pr.get('created_at'), 'ci': 'sem'})
                 return {'repos': repos_out, 'prs': prs_out}
             except (PermissionError, RuntimeError) as error:
                 return self._error(error)
