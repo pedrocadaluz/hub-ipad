@@ -147,6 +147,71 @@ def test_comando_codex_lida_com_resposta_vazia_e_limites_extras():
     assert result['plano'] == 'Plus'
 
 
+def test_codex_resposta_app_server_mantem_metadados_fora_dos_limites():
+    from copy import deepcopy
+    from hub.adapters.codex_quota import analisar_codex
+    now = int(datetime.now(timezone.utc).timestamp())
+    main = {'limitId': 'codex', 'limitName': None, 'planType': 'plus',
+            'normalModelSlug': None, 'credits': {'hasCredits': False, 'unlimited': False, 'balance': '0'},
+            'individualLimit': None, 'spendControlReached': False, 'rateLimitReachedType': None,
+            'primary': {'usedPercent': 18, 'windowDurationMins': 300, 'resetsAt': now + 3600},
+            'secondary': {'usedPercent': 3, 'windowDurationMins': 10080, 'resetsAt': now + 7 * 86400}}
+    response = {'id': 2, 'result': {
+        'ordinaryUsageAllowed': True, 'rateLimitResetCredits': {'availableCount': 4, 'credits': None}, 'rateLimitUpsell': None,
+        'rateLimits': main,
+        'rateLimitsByLimitId': {'codex': deepcopy(main), 'fable': {
+            'limitId': 'fable', 'limitName': 'Fable', 'primary': None,
+            'secondary': {'usedPercent': 9, 'windowDurationMins': 10080, 'resetsAt': now + 7 * 86400}}},
+    }}
+
+    result = analisar_codex(json.dumps(response))
+
+    assert result['plano'] == 'Plus'
+    assert result['limite_id'] == 'codex'
+    assert result['limites'] == {
+        'sessao': {'pct': 18, 'reinicia_em': datetime.fromtimestamp(now + 3600, timezone.utc).isoformat()},
+        'semanal': {'pct': 3, 'reinicia_em': datetime.fromtimestamp(now + 7 * 86400, timezone.utc).isoformat()},
+    }
+    assert len(result['extras']) == 1
+    assert result['extras'][0]['limit_id'] == 'fable'
+
+
+def test_codex_current_monta_provedor_e_detalhe_com_resposta_real():
+    from hub.adapters.codex_quota import CodexQuotaAdapter, analisar_codex
+    now = int(datetime.now(timezone.utc).timestamp())
+    response = {'id': 2, 'result': {'rateLimits': {
+        'limitId': 'codex', 'limitName': None, 'planType': 'plus',
+        'primary': {'usedPercent': 18, 'windowDurationMins': 300, 'resetsAt': now + 3600},
+        'secondary': {'usedPercent': 3, 'windowDurationMins': 10080, 'resetsAt': now + 7 * 86400}},
+        'rateLimitsByLimitId': {'codex': {'limitId': 'codex', 'planType': 'plus',
+            'primary': {'usedPercent': 18, 'windowDurationMins': 300, 'resetsAt': now + 3600},
+            'secondary': {'usedPercent': 3, 'windowDurationMins': 10080, 'resetsAt': now + 7 * 86400}}}}}
+    adapter = CodexQuotaAdapter(initial_delay_s=999)
+    adapter.consultar = lambda: analisar_codex(json.dumps(response))
+
+    provider = adapter.coletar()['valor']['provedores'][0]
+    detail = adapter.detalhe()
+
+    assert provider['pct'] == 18 and provider['plano'] == 'Plus'
+    assert len(detail['grupos']) == 1
+    assert [item['nome'] for item in detail['grupos'][0]['itens']] == ['Sessão', 'Semanal']
+
+
+def test_codex_ignora_valores_nao_dict_em_limites_do_fallback_e_detalhe():
+    from hub.adapters.codex_quota import CodexQuotaAdapter
+    adapter = CodexQuotaAdapter(initial_delay_s=999)
+    result = {'plano': 'Plus', 'limites': {'sessao': {'pct': 18, 'reinicia_em': None},
+              'semanal': 'metadado inesperado', 'limit_id': 'codex', 'limit_name': None,
+              'plan_type': 'plus'}, 'extras': []}
+    adapter.consultar = lambda: result
+
+    provider = adapter.coletar()['valor']['provedores'][0]
+    detail = adapter.detalhe()
+
+    assert provider['pct'] == 18
+    assert [item['nome'] for item in detail['grupos'][0]['itens']] == ['Sessão']
+
+
 def test_comando_antigravity_converte_remaining_fraction_e_reset_zero():
     from hub.adapters.agy_quota import analisar_antigravity
     response = {'command': {'data': {'groups': [

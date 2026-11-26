@@ -38,6 +38,20 @@ def test_falha_de_um_adaptador_nao_derruba_outro():
     assert store.get('falha').estado == 'erro'
 
 
+def test_excecao_de_adaptador_de_cota_fica_isolada_dos_demais():
+    store = Store()
+    broken_quota = SampleAdapter('codex_quota', lambda: (_ for _ in ()).throw(AttributeError('limite invalido')))
+    healthy_quota = SampleAdapter('claude_quota', lambda: {'estado': 'ok', 'valor': {'provedores': [{'id': 'claude'}]}})
+    collector = Collector([broken_quota, healthy_quota], store)
+
+    collector.iniciar()
+    assert wait_until(lambda: store.get('codex_quota') is not None and store.get('claude_quota') is not None)
+    collector.parar()
+
+    assert store.get('codex_quota').estado == 'erro'
+    assert store.get('claude_quota').estado == 'ok'
+
+
 def test_timeout_marca_erro():
     store = Store()
     collector = Collector([SampleAdapter('lento', lambda: time.sleep(0.2), timeout_s=0.02)], store)

@@ -26,7 +26,8 @@ def _limites_api(result):
     primary = _janela(result.get('primary'))
     secondary = _janela(result.get('secondary'))
     if not primary and not secondary: return None
-    return {'sessao': primary, 'semanal': secondary, 'limit_id': result.get('limitId'), 'limit_name': result.get('limitName'), 'plan_type': result.get('planType')}
+    limits = {key: row for key, row in (('sessao', primary), ('semanal', secondary)) if isinstance(row, dict)}
+    return {'limites': limits, 'limit_id': result.get('limitId'), 'limit_name': result.get('limitName'), 'plan_type': result.get('planType')}
 
 
 def analisar_codex(stdout):
@@ -56,7 +57,9 @@ def analisar_codex(stdout):
         if main in extras: extras.remove(main)
     if main is None: return None
     plan = main.get('plan_type') or (raw_main.get('planType') if isinstance(raw_main, dict) else None)
-    return {'plano': plan.capitalize() if isinstance(plan, str) and plan else None, 'limites': main, 'extras': extras}
+    return {'plano': plan.capitalize() if isinstance(plan, str) and plan else None,
+            'limite_id': main.get('limit_id'), 'limite_nome': main.get('limit_name'),
+            'limites': main['limites'], 'extras': extras}
 
 
 def executar_codex_app_server(popen_factory=None, timeout_s=60, monotonic=None, executable_lookup=None):
@@ -165,9 +168,10 @@ class CodexQuotaAdapter(ComandoQuotaAdapter):
                     self._offsets[path] = stream.tell()
             except OSError: continue
         if not self._latest: return None
-        limits = {'sessao': self._latest.get('sessao'), 'semanal': self._latest.get('semanal')}
+        limits = {key: value for key, value in self._latest.items()
+                  if key in ('sessao', 'semanal') and isinstance(value, dict)}
         stale_file = self._source_mtime is None or time.time() - self._source_mtime > 900
-        stale_reset = any(reset_expirado(row.get('reinicia_em')) for row in limits.values() if row)
+        stale_reset = any(reset_expirado(row.get('reinicia_em')) for row in limits.values() if isinstance(row, dict))
         if stale_file or stale_reset:
             return {'_estado': 'velho', 'plano': self._latest.get('plano'), 'limites': limits, 'extras': []}
         return {'plano': self._latest.get('plano'), 'limites': limits, 'extras': []}
@@ -176,7 +180,7 @@ class CodexQuotaAdapter(ComandoQuotaAdapter):
         result = self.consultar()
         if result:
             limits = result.get('limites') or {}
-            if any(reset_expirado(row.get('reinicia_em')) for row in limits.values() if row):
+            if isinstance(limits, dict) and any(reset_expirado(row.get('reinicia_em')) for row in limits.values() if isinstance(row, dict)):
                 return {**result, '_estado': 'velho'}
             return result
         return self._fallback_logs()
@@ -185,20 +189,27 @@ class CodexQuotaAdapter(ComandoQuotaAdapter):
     def _detail(id, result, estado='ok'):
         groups = []
         limits = result.get('limites', {}) if result else {}
+        if not isinstance(limits, dict): limits = {}
         items = []
-        if limits.get('sessao'):
+        if isinstance(limits.get('sessao'), dict):
             item = {'nome': 'Sessão', **limits['sessao']}
             if estado == 'velho': item['pct'] = None
             items.append(item)
-        if limits.get('semanal'):
+        if isinstance(limits.get('semanal'), dict):
             item = {'nome': 'Semanal', **limits['semanal']}
             if estado == 'velho': item['pct'] = None
             items.append(item)
         groups.append({'titulo': 'Limites do plano', 'itens': items})
         for extra in (result or {}).get('extras', []):
+            if not isinstance(extra, dict): continue
+            extra_limits = extra.get('limites', {})
+            if not isinstance(extra_limits, dict): extra_limits = {}
             extra_items = []
-            if extra.get('sessao'): extra_items.append({'nome': 'Sessão', **extra['sessao']})
-            if extra.get('semanal'): extra_items.append({'nome': 'Semanal', **extra['semanal']})
+            if isinstance(extra_limits.get('sessao'), dict): extra_items.append({'nome': 'Sessão', **extra_limits['sessao']})
+            if isinstance(extra_limits.get('semanal'), dict): extra_items.append({'nome': 'Semanal', **extra_limits['semanal']})
+            for item in extra_items:
+                if estado == 'velho' or reset_expirado(item.get('reinicia_em')):
+                    item['pct'] = None
             groups.append({'titulo': extra.get('limit_name') or extra.get('limit_id') or 'Codex', 'itens': extra_items})
         return {'id': id, 'nome': 'Codex', 'plano': (result or {}).get('plano'), 'estado': estado, 'grupos': groups}
 
@@ -208,7 +219,8 @@ class CodexQuotaAdapter(ComandoQuotaAdapter):
             return {'estado': 'sem_dados', 'valor': {'provedores': []}}
         state = result.get('_estado', 'ok')
         limits = result.get('limites') or {}
-        session = limits.get('sessao')
+        session = limits.get('sessao') if isinstance(limits, dict) else None
+        if not isinstance(session, dict): session = None
         pct = session.get('pct') if session else None
         if state == 'velho': pct = None
         provider = {'id': 'codex', 'nome': 'Codex', 'plano': result.get('plano'), 'rotulo': 'Sessão', 'pct': pct, 'reinicia_em': session.get('reinicia_em') if session else None, 'estado': state}
@@ -223,6 +235,7 @@ class CodexQuotaAdapter(ComandoQuotaAdapter):
 def extrair_limites(line):
     try: data = json.loads(line)
     except (TypeError, json.JSONDecodeError): return None
+    if not isinstance(data, dict): return None
     payload = data.get('payload', data)
     if not isinstance(payload, dict): return None
     info = payload.get('info')
