@@ -15,6 +15,16 @@ class Config:
     integracoes: dict[str, str] = field(default_factory=dict)
 
 
+def arquivo_foco_valido(value) -> bool:
+    if not value:
+        return False
+    try:
+        path = Path(value)
+        return path.suffix.lower() in ('.md', '.txt') and not path.is_symlink() and path.is_file()
+    except (OSError, TypeError, ValueError):
+        return False
+
+
 def ler_segredos(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     try:
@@ -41,6 +51,8 @@ def load() -> Config:
             integrations[key] = env_value
         elif key in values:
             integrations[key] = values[key]
+    if 'HUB_FOCO_ARQUIVO' in integrations and not arquivo_foco_valido(integrations['HUB_FOCO_ARQUIVO']):
+        integrations.pop('HUB_FOCO_ARQUIVO')
     return Config(
         data_dir=data_dir,
         secrets_file=secrets_file,

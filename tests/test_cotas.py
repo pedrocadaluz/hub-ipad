@@ -1,4 +1,7 @@
 ﻿import json
+import io
+import subprocess
+import sys
 from datetime import datetime, timedelta, timezone
 
 from hub.adapters.claude_quota import ClaudeQuotaAdapter
@@ -7,6 +10,7 @@ from hub.adapters.codex_quota import CodexQuotaAdapter
 from hub.adapters.agy_quota import AntigravityQuotaAdapter
 from hub.adapters.foco import FocoAdapter
 from hub.statusline.hub_statusline import processar
+from hub.statusline import hub_statusline
 
 
 def test_claude_statusline_stale_e_sem_dados(tmp_path):
@@ -62,3 +66,29 @@ def test_foco_fica_disponivel_sem_privacidade(tmp_path):
 
 def test_foco_sem_arquivo_configurado_devolve_sem_dados():
     assert FocoAdapter(path=None).coletar() == {'estado': 'sem_dados', 'valor': {'titulo': '', 'semana': '', 'secoes': []}}
+
+
+def test_statusline_ignora_variavel_de_comando_anterior(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setenv('HUB_STATUSLINE_ANTERIOR', 'comando-nao-deve-executar')
+    monkeypatch.setattr(subprocess, 'run', lambda *args, **kwargs: calls.append(args))
+    monkeypatch.setattr(sys, 'stdin', io.StringIO('{}'))
+    monkeypatch.setattr(sys, 'stdout', io.StringIO())
+    monkeypatch.setattr('pathlib.Path.home', lambda: tmp_path)
+
+    hub_statusline.main([])
+
+    assert calls == []
+
+
+def test_statusline_le_saida_anterior_de_arquivo_argumentado(monkeypatch, tmp_path):
+    previous = tmp_path / 'statusline.txt'
+    previous.write_text('uso anterior: 42%', encoding='utf-8')
+    monkeypatch.setattr(sys, 'stdin', io.StringIO('{}'))
+    output = io.StringIO()
+    monkeypatch.setattr(sys, 'stdout', output)
+    monkeypatch.setattr('pathlib.Path.home', lambda: tmp_path)
+
+    hub_statusline.main(['--anterior', str(previous)])
+
+    assert output.getvalue().strip() == 'uso anterior: 42%'

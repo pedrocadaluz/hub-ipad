@@ -63,7 +63,7 @@ A API de gestão do Supabase pode não oferecer CPU, memória e conexões no mes
 
 ## Cotas e privacidade
 
-Claude Code pode gravar os percentuais e horários de reset enviados à statusline no arquivo `~/.claude/hub-rate-limits.json`. Para instalar o script, configure o comando da statusline do Claude Code para executar `python` com `hub/statusline/hub_statusline.py`, usando o caminho local da cópia do Hub. Se já havia uma statusline, defina `HUB_STATUSLINE_ANTERIOR` com o comando anterior para que o script repasse sua saída. O Hub persiste somente os limites, não o JSON de sessão.
+Claude Code pode gravar os percentuais e horários de reset enviados à statusline no arquivo `~/.claude/hub-rate-limits.json`. Para instalar o script, configure o comando da statusline do Claude Code para executar `python` com `hub/statusline/hub_statusline.py`, usando o caminho local da cópia do Hub. Se houver uma statusline anterior, passe o caminho de um arquivo existente com `--anterior`; o script lê somente esse arquivo e não executa comandos nem consulta variáveis de ambiente. O Hub persiste somente os limites, não o JSON de sessão.
 
 O adaptador do Codex lê incrementalmente os eventos de limite em `~/.codex/sessions`. Não grava nem exibe prompts ou conteúdo de sessão. Os limites do Antigravity ficam `sem_dados`: não há formato local ou API de consulta documentado pelo produto. Veja [docs/agy-cota.md](docs/agy-cota.md).
 
@@ -88,3 +88,7 @@ python -m pytest -q
 ```
 
 As respostas de serviços nos testes são fixtures inventadas. Os testes não fazem chamadas externas.
+
+## Sessão do QR e rede local
+
+O token permanece na URL do QR para permitir abrir o Hub pela Tela de Início do iPad. O risco aceito é que ele fique visível no QR e no histórico do navegador do iPad do dono; use o Hub somente em rede privada. Gerar um novo QR invalida o token anterior e todas as sessões ativas. Cada sessão expira em 30 dias e o servidor mantém no máximo 50 sessões simultâneas.

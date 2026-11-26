@@ -34,21 +34,22 @@ def processar(entrada: str, destino: Path | None = None, anterior: str | None = 
     return anterior or ''
 
 
-def main():
-    import os
-    import subprocess
+def main(argv=None):
+    import argparse
     import sys
+
+    parser = argparse.ArgumentParser(description='Statusline de cotas do Hub')
+    parser.add_argument('--anterior', type=Path, help='arquivo existente com a sa?da da statusline anterior')
+    args = parser.parse_args(argv)
     raw = sys.stdin.read()
     destination = Path.home() / '.claude' / 'hub-rate-limits.json'
-    previous = os.environ.get('HUB_STATUSLINE_ANTERIOR')
-    output = processar(raw, destination, previous)
-    if previous:
+    previous = ''
+    if args.anterior and args.anterior.is_file() and not args.anterior.is_symlink():
         try:
-            command = __import__('shlex').split(previous)
-            result = subprocess.run(command, input=raw, capture_output=True, text=True, timeout=3, check=False)
-            output = result.stdout.rstrip()
-        except (OSError, subprocess.SubprocessError, ValueError):
-            output = ''
+            previous = args.anterior.read_text(encoding='utf-8').rstrip()
+        except (OSError, UnicodeError):
+            previous = ''
+    output = processar(raw, destination, previous)
     if output:
         print(output)
 

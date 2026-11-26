@@ -8,7 +8,10 @@ import ipaddress
 import json
 from pathlib import Path
 import secrets
-from urllib.parse import parse_qs, urlparse
+import socket
+import threading
+import time
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from . import demo as demo_data
 
@@ -30,17 +33,36 @@ def tipo_conteudo(suffix):
 def ip_privado(address: str) -> bool:
     try:
         ip = ipaddress.ip_address(address.split('%')[0])
+        if isinstance(ip, ipaddress.IPv6Address):
+            ip = ip.ipv4_mapped or ip
         return ip.is_private or ip.is_loopback or ip.is_link_local
     except ValueError:
         return False
 
 
-def criar(config, store, demo=False, collector=None):
+def criar(config, store, demo=False, collector=None, qr_token_store=None, session_ttl_s=30 * 24 * 60 * 60, max_sessions=50, local_ip=None):
     data_dir = Path(config.data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
-    sessions = set()
+    sessions = {}
+    qr_token = {'value': config.token}
     privacy = {'logs': False}
     demo_github_selection = None
+    local_hosts = {'localhost', '127.0.0.1', '::1', socket.gethostname().lower()}
+    if local_ip:
+        local_hosts.add(str(local_ip).strip('[]').lower())
+    if config.host not in ('0.0.0.0', '::', ''):
+        local_hosts.add(config.host.strip('[]').lower())
+    try:
+        local_hosts.update(item[4][0].split('%')[0].lower() for item in socket.getaddrinfo(socket.gethostname(), None))
+    except OSError:
+        pass
+    session_clock = time.monotonic
+
+    def limpar_sessoes_expiradas():
+        agora = session_clock()
+        for token, expira in list(sessions.items()):
+            if expira <= agora:
+                sessions.pop(token, None)
     layout_file = data_dir / 'layout.json'
     default_layout = {'versao': 1, 'blocos': [{'id': name, 'visivel': True, 'ordem': i + 1} for i, name in enumerate(['cpu', 'memoria', 'internet', 'disco_bateria', 'cotas', 'foco', 'servicos'])]}
     try:
@@ -67,11 +89,63 @@ def criar(config, store, demo=False, collector=None):
             self.wfile.write(body)
 
         def _body(self):
+            self._body_error = None
+            raw_length = self.headers.get('Content-Length', '0')
             try:
-                size = min(int(self.headers.get('Content-Length', '0')), 65536)
-                return json.loads(self.rfile.read(size)) if size else None
-            except (ValueError, json.JSONDecodeError):
+                size = int(raw_length)
+            except (TypeError, ValueError):
+                self._body_error = HTTPStatus.BAD_REQUEST
                 return None
+            if size < 0:
+                self._body_error = HTTPStatus.BAD_REQUEST
+                return None
+            if size > 65536:
+                self._body_error = HTTPStatus.REQUEST_ENTITY_TOO_LARGE
+                return None
+            raw = self.rfile.read(size) if size else b''
+            if len(raw) != size:
+                self._body_error = HTTPStatus.BAD_REQUEST
+                return None
+            try:
+                return json.loads(raw) if raw else None
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self._body_error = HTTPStatus.BAD_REQUEST
+                return None
+
+        def _host_valido(self):
+            value = self.headers.get('Host')
+            try:
+                parsed = urlsplit('//' + value)
+                hostname = (parsed.hostname or '').lower().rstrip('.')
+                port = parsed.port
+            except (TypeError, ValueError):
+                parsed, hostname, port = None, '', None
+            if (not hostname or hostname not in local_hosts or parsed.username is not None
+                    or parsed.password is not None or parsed.path or parsed.query or parsed.fragment
+                    or (port is not None and port != self.server.server_port)):
+                self._send(HTTPStatus.FORBIDDEN, {'erro': 'Host not allowed.'})
+                return False
+            return True
+
+        def _origem_valida(self):
+            origin = self.headers.get('Origin')
+            host = self.headers.get('Host', '')
+            if origin:
+                try:
+                    parsed_origin = urlsplit(origin)
+                    parsed_host = urlsplit('//' + host)
+                    if (parsed_origin.scheme.lower() != 'http' or parsed_origin.netloc.lower() != parsed_host.netloc.lower()
+                            or parsed_origin.username is not None or parsed_origin.password is not None
+                            or parsed_origin.path not in ('', '/') or parsed_origin.query or parsed_origin.fragment):
+                        raise ValueError
+                except ValueError:
+                    self._send(HTTPStatus.FORBIDDEN, {'erro': 'Origin not allowed.'})
+                    return False
+            fetch_site = self.headers.get('Sec-Fetch-Site')
+            if fetch_site and fetch_site.lower() not in ('same-origin', 'none'):
+                self._send(HTTPStatus.FORBIDDEN, {'erro': 'Origin not allowed.'})
+                return False
+            return True
 
         def _autorizado(self):
             if not ip_privado(self.client_address[0]):
@@ -79,6 +153,7 @@ def criar(config, store, demo=False, collector=None):
                 return False
             cookie = SimpleCookie(self.headers.get('Cookie', ''))
             morsel = cookie.get('hub_sessao')
+            limpar_sessoes_expiradas()
             if morsel is None or morsel.value not in sessions:
                 self._send(HTTPStatus.UNAUTHORIZED, {'erro': 'Escaneie o QR code no PC.'})
                 return False
@@ -89,16 +164,24 @@ def criar(config, store, demo=False, collector=None):
 
         def do_GET(self):
             nonlocal layout
+            if not self._host_valido():
+                return
             parsed = urlparse(self.path)
             if not ip_privado(self.client_address[0]):
                 self._send(HTTPStatus.FORBIDDEN, {'erro': 'Acesso permitido somente na rede local.'})
                 return
             query = parse_qs(parsed.query)
-            if parsed.path == '/' and query.get('t') and hmac.compare_digest(query['t'][0], config.token):
+            if parsed.path == '/' and 't' in query:
+                if not query['t'] or not hmac.compare_digest(query['t'][0], qr_token['value']):
+                    self._send(HTTPStatus.UNAUTHORIZED, {'erro': 'QR code inválido. Gere um novo QR no computador.'})
+                    return
+                limpar_sessoes_expiradas()
+                while len(sessions) >= max_sessions:
+                    sessions.pop(next(iter(sessions)))
                 session = secrets.token_urlsafe(32)
-                sessions.add(session)
-                cookie = f'hub_sessao={session}; HttpOnly; SameSite=Lax; Path=/'
-                self._send(HTTPStatus.OK, '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Hub iPad</title><p>Conectado. Abra o painel.</p></html>', 'text/html; charset=utf-8', {'Set-Cookie': cookie})
+                sessions[session] = session_clock() + session_ttl_s
+                cookie = f'hub_sessao={session}; Max-Age=2592000; HttpOnly; SameSite=Lax; Path=/'
+                self._static('/', {'Set-Cookie': cookie, 'Cache-Control': 'no-store'})
                 return
             if parsed.path == '/' and not query:
                 if not self._autorizado():
@@ -213,25 +296,40 @@ def criar(config, store, demo=False, collector=None):
                 except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o serviço.'}
             return {}
 
-        def _static(self, url_path):
+        def _static(self, url_path, headers=None):
             root = Path(__file__).resolve().parent.parent / 'web'
-            if not root.is_dir():
-                root = Path(__file__).resolve().parents[2] / 'frontend' / 'web'
+            root = root.absolute()
             name = 'index.html' if url_path == '/' else url_path.lstrip('/')
-            target = (root / name).resolve()
-            if root.resolve() not in target.parents and target != root.resolve():
+            unresolved = root / name
+            target = unresolved.resolve()
+            if root.is_symlink() or target == root.resolve() or root.resolve() not in target.parents:
                 self._send(403, {'erro': 'Caminho inválido.'}); return
+            current = root
+            for part in Path(name).parts:
+                current = current / part
+                if current.is_symlink():
+                    self._send(403, {'erro': 'Symlink forbidden.'}); return
             try:
+                if not target.is_file():
+                    self._send(404, {'erro': 'Not a file.'}); return
                 content = target.read_bytes()
             except OSError:
                 self._send(404, {'erro': 'Página não encontrada.'}); return
-            self._send(200, content, tipo_conteudo(target.suffix), {'Cache-Control': 'public, max-age=300'})
+            response_headers = {'Cache-Control': 'public, max-age=300'}
+            if headers:
+                response_headers.update(headers)
+            self._send(200, content, tipo_conteudo(target.suffix), response_headers)
 
         def do_PUT(self):
             nonlocal layout, demo_github_selection
+            if not self._host_valido() or not self._origem_valida():
+                return
             parsed = urlparse(self.path)
             if not self._autorizado(): return
             value = self._body()
+            if self._body_error:
+                self._send(self._body_error, {'erro': 'Request body invalid.'})
+                return
             if parsed.path == '/api/github/selecao':
                 if demo:
                     nomes = value.get('repos') if isinstance(value, dict) else None
@@ -254,9 +352,16 @@ def criar(config, store, demo=False, collector=None):
                     self._send(502, adapter._error(error)); return
                 self._send(200, {'repos': repos})
             elif parsed.path == '/api/layout':
-                if not isinstance(value, dict) or value.get('versao') != 1 or not isinstance(value.get('blocos'), list) or any(not isinstance(b, dict) or b.get('id') not in _IDS for b in value['blocos']):
+                blocos = value.get('blocos') if isinstance(value, dict) else None
+                validos = isinstance(blocos, list) and all(
+                    isinstance(item, dict) and item.get('id') in _IDS
+                    and isinstance(item.get('visivel'), bool)
+                    and isinstance(item.get('ordem'), int) and not isinstance(item.get('ordem'), bool)
+                    for item in blocos
+                )
+                if not isinstance(value, dict) or value.get('versao') != 1 or not validos:
                     self._send(400, {'erro': 'Layout inválido.'}); return
-                layout = value
+                layout = {'versao': 1, 'blocos': [{key: item[key] for key in ('id', 'visivel', 'ordem')} for item in blocos]}
                 layout_file.write_text(json.dumps(layout, ensure_ascii=False), encoding='utf-8')
                 self._send(200, layout)
             elif parsed.path == '/api/privacidade' and isinstance(value, dict):
@@ -268,17 +373,52 @@ def criar(config, store, demo=False, collector=None):
     class Server(ThreadingHTTPServer):
         daemon_threads = True
         allow_reuse_address = True
+        max_concurrent_connections = 32
+
+        def __init__(self, *args, **kwargs):
+            self._connection_slots = threading.BoundedSemaphore(self.max_concurrent_connections)
+            super().__init__(*args, **kwargs)
+
+        def process_request(self, request, client_address):
+            if not self._connection_slots.acquire(blocking=False):
+                try:
+                    request.sendall(b'HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n')
+                except OSError:
+                    pass
+                self.shutdown_request(request)
+                return
+            try:
+                super().process_request(request, client_address)
+            except BaseException:
+                self._connection_slots.release()
+                raise
+
+        def process_request_thread(self, request, client_address):
+            try:
+                super().process_request_thread(request, client_address)
+            finally:
+                self._connection_slots.release()
 
         def get_request(self):
             request, address = super().get_request()
+            request.settimeout(10)
             if not ip_privado(address[0]):
                 request.close()
                 raise OSError('conexão fora da rede privada recusada')
             return request, address
 
     server = Server((config.host, config.port), Handler)
-    server.session_count = lambda: len(sessions)
+    server.session_count = lambda: (limpar_sessoes_expiradas() or len(sessions))
     server.collector = collector
     server.last_client_activity = __import__('time').monotonic()
+
+    def gerar_novo_qr():
+        novo = qr_token_store.gerar_novo() if qr_token_store else secrets.token_urlsafe(32)
+        qr_token['value'] = novo
+        sessions.clear()
+        return novo
+
+    server.qr_token = lambda: qr_token['value']
+    server.gerar_novo_qr = gerar_novo_qr
     return server
 
