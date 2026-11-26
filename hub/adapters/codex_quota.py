@@ -40,6 +40,12 @@ class CodexQuotaAdapter(Adapter):
         self._latest = None
         self._updated = None
 
+    def detalhe(self, id='codex'):
+        data = self.coletar()
+        items = [{'nome': 'Sess?o', **data['limites']['sessao']}] if data.get('limites', {}).get('sessao') else []
+        if data.get('limites', {}).get('semanal'): items.append({'nome': 'Semanal', **data['limites']['semanal']})
+        return {'id': id, 'nome': 'Codex', 'plano': None, 'grupos': [{'titulo': 'Limites do plano', 'itens': items}]}
+
     def coletar(self):
         if not self.root.exists():
             return {'estado': 'sem_dados', 'limites': []}

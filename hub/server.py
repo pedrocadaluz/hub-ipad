@@ -22,7 +22,7 @@ def ip_privado(address: str) -> bool:
         return False
 
 
-def criar(config, store, demo=False):
+def criar(config, store, demo=False, collector=None):
     data_dir = Path(config.data_dir)
     data_dir.mkdir(parents=True, exist_ok=True)
     sessions = set()
@@ -69,6 +69,8 @@ def criar(config, store, demo=False):
                 self._send(HTTPStatus.UNAUTHORIZED, {'erro': 'Escaneie o QR code no PC.'})
                 return False
             self.server.last_client_activity = __import__('time').monotonic()
+            if self.server.collector:
+                self.server.collector.definir_cliente_conectado(True)
             return True
 
         def do_GET(self):
@@ -90,22 +92,20 @@ def criar(config, store, demo=False):
             if not self._autorizado():
                 return
             if parsed.path == '/api/estado' and self.command == 'GET':
-                data = demo_data.demo_estado() if demo else {'gerado_em': __import__('datetime').datetime.now(__import__('datetime').timezone.utc).isoformat(), **store.snapshot()}
-                if not demo:
-                    data = self._normalizar_estado(data)
+                data = demo_data.demo_estado() if demo else self._estado_atual()
                 self._send(200, data)
             elif parsed.path.startswith('/api/detalhe/cota/'):
                 key = parsed.path.rsplit('/', 1)[-1]
                 if key not in ('claude', 'codex', 'antigravity', 'outras'):
                     self._send(404, {'erro': 'Detalhe não encontrado.'})
                 else:
-                    self._send(200, demo_data.demo_detalhe_cota(key) if demo else {'id': key, 'nome': key, 'plano': None, 'grupos': []})
+                    self._send(200, demo_data.demo_detalhe_cota(key) if demo else self._detalhe_cota(key))
             elif parsed.path.startswith('/api/detalhe/servico/'):
                 key = parsed.path.rsplit('/', 1)[-1]
                 if key not in ('github', 'render', 'vercel', 'supabase'):
                     self._send(404, {'erro': 'Detalhe não encontrado.'})
                 else:
-                    value = demo_data.demo_detalhe_servico(key) if demo else {}
+                    value = demo_data.demo_detalhe_servico(key) if demo else self._detalhe_servico(key, privacy['logs'])
                     if key in ('render', 'vercel') and not privacy['logs']:
                         if 'logs' in value: value['logs'] = None
                         if 'log_build' in value: value['log_build'] = None
@@ -118,11 +118,65 @@ def criar(config, store, demo=False):
             else:
                 self._static(parsed.path)
 
-        @staticmethod
-        def _normalizar_estado(data):
-            if not all(key in data for key in ('pc', 'cotas', 'foco', 'servicos')):
-                return {**demo_data.demo_estado(), **data}
-            return data
+        def _block(self, key, default_value=None):
+            block = store.snapshot().get(key)
+            if block is None:
+                return {'estado': 'sem_dados', 'atualizado_em': None, 'valor': default_value if default_value is not None else {}}
+            return block
+
+        def _estado_atual(self):
+            from datetime import datetime, timezone
+            pc = self._block('pc')
+            providers = []
+            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Janela de 5 h'), ('codex_quota', 'codex', 'Codex', 'Janela de sess?o'), ('agy_quota', 'antigravity', 'Antigravity', 'Janela de sess?o')]
+            for key, pid, name, label in provider_map:
+                block = self._block(key)
+                value = block['valor']
+                found = value.get('provedores', []) if isinstance(value, dict) else []
+                match = next((item for item in found if item.get('id') == pid), None)
+                if match:
+                    providers.append(match)
+                else:
+                    providers.append({'id': pid, 'nome': name, 'plano': None, 'rotulo': label, 'pct': None, 'estado': block['estado']})
+            quota_states = [p['estado'] for p in providers]
+            cotas_state = 'ok' if 'ok' in quota_states else ('velho' if 'velho' in quota_states else 'sem_dados')
+            cotas = {'estado': cotas_state, 'atualizado_em': None, 'valor': {'provedores': providers, 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'}}}
+            if privacy['foco'] and collector:
+                adapter = next((a for a in collector.adapters if a.id == 'foco'), None)
+                focus_value = adapter.coletar(revelado=True) if adapter else {'estado': 'sem_dados', 'valor': {'itens': []}}
+                foco = {'estado': focus_value.get('estado'), 'atualizado_em': datetime.now(timezone.utc).isoformat(), 'valor': focus_value.get('valor', {'itens': []})}
+            elif privacy['foco']:
+                foco = self._block('foco')
+            else:
+                foco = {'estado': 'oculto', 'atualizado_em': None, 'valor': {'itens': []}}
+            services = []
+            for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]:
+                block = self._block(sid)
+                value = block['valor']
+                services.append({'id': sid, 'nome': name, 'status': block['estado'], 'resumo': value.get('resumo', 'SEM DADOS') if isinstance(value, dict) else 'SEM DADOS'})
+            states = [item['status'] for item in services]
+            return {'gerado_em': datetime.now(timezone.utc).isoformat(), 'pc': pc, 'cotas': cotas, 'foco': foco, 'servicos': {'estado': 'ok' if 'ok' in states else 'sem_dados', 'atualizado_em': None, 'valor': services}}
+
+        def _detalhe_cota(self, key):
+            adapter_id = {'claude':'claude_quota', 'codex':'codex_quota', 'antigravity':'agy_quota'}.get(key)
+            adapter = next((a for a in collector.adapters if a.id == adapter_id), None) if collector else None
+            if adapter and hasattr(adapter, 'detalhe'):
+                try: return adapter.detalhe(key)
+                except Exception: pass
+            return {'id': key, 'nome': key, 'plano': None, 'grupos': []}
+
+        def _detalhe_servico(self, key, reveal_logs):
+            adapter = next((a for a in collector.adapters if a.id == key), None) if collector else None
+            if adapter and hasattr(adapter, 'detalhe'):
+                try:
+                    value = adapter.detalhe(key, revelado=reveal_logs)
+                    if not reveal_logs and isinstance(value, dict):
+                        if 'logs' in value: value['logs'] = None
+                        if 'log_build' in value: value['log_build'] = None
+                        if 'logs_privados' in value: value['logs_privados'] = True
+                    return value
+                except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o servi?o.'}
+            return {}
 
         def _static(self, url_path):
             root = Path(__file__).resolve().parent.parent / 'web'
@@ -168,6 +222,7 @@ def criar(config, store, demo=False):
 
     server = Server((config.host, config.port), Handler)
     server.session_count = lambda: len(sessions)
+    server.collector = collector
     server.last_client_activity = __import__('time').monotonic()
     return server
 

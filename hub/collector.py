@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timezone
+from datetime import datetime, timezone
 from threading import Event, Thread
 import time
 
@@ -64,7 +64,9 @@ class Collector:
                 self.store.set(adapter.id, Bloco('erro', _agora(), {'mensagem': 'Falha na coleta'}))
                 falhas += 1
             else:
-                self.store.set(adapter.id, Bloco('ok', _agora(), result[0][1]))
+                value = result[0][1]
+                state = value.get('estado', 'ok') if isinstance(value, dict) else 'ok'
+                self.store.set(adapter.id, Bloco(state, _agora(), value))
                 falhas = 0
             intervalo = adapter.intervalo_s * (min(8, 2 ** (falhas - 1)) if falhas else 1)
             self._stop.wait(max(0, intervalo - (time.monotonic() - inicio)))

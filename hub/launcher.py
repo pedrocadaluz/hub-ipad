@@ -11,6 +11,14 @@ from tkinter import messagebox
 
 from . import config as config_module
 from .adapters.pc import PCAdapter
+from .adapters.claude_quota import ClaudeQuotaAdapter
+from .adapters.codex_quota import CodexQuotaAdapter
+from .adapters.agy_quota import AntigravityQuotaAdapter
+from .adapters.foco import FocoAdapter
+from .adapters.github import GitHubAdapter
+from .adapters.render import RenderAdapter
+from .adapters.vercel import VercelAdapter
+from .adapters.supabase import SupabaseAdapter
 from .collector import Collector
 from .server import criar
 from .state import Store
@@ -83,7 +91,7 @@ def abrir_janela(server, ip, token, iniciar_coletor=None, demo=False):
     buffer = io.BytesIO()
     qr.save(buffer, kind='png', scale=8, border=3, dark='#14110F', light='#FFFFFF')
     encoded = base64.b64encode(buffer.getvalue())
-    image = tk.PhotoImage(data=encoded)
+    image = tk.PhotoImage(data=encoded.decode('ascii'))
     tk.Label(root, image=image, bg='white').pack(padx=24, pady=(24, 12))
     tk.Label(root, text=url, font=('Segoe UI', 14), bg='white', fg='#14110F').pack(padx=20, pady=8)
     status = 'Modo demonstração' if demo else 'Servidor ativo'
@@ -138,8 +146,14 @@ def main(argv=None):
         messagebox.showwarning('Rede pública', 'A rede atual está marcada como pública. O Hub só funciona na rede local. Considere usar o hotspot do celular.')
         root.destroy()
     store = Store()
-    collector = None if args.demo else Collector([PCAdapter()], store)
-    server = criar(cfg, store, demo=args.demo)
+    secrets = cfg.integracoes
+    adapters = [PCAdapter(), ClaudeQuotaAdapter(), CodexQuotaAdapter(), AntigravityQuotaAdapter(), FocoAdapter(path=secrets.get('HUB_FOCO_ARQUIVO')),
+        GitHubAdapter(token=secrets.get('HUB_GITHUB_TOKEN')),
+        RenderAdapter(token=secrets.get('HUB_RENDER_TOKEN'), owner_id=secrets.get('HUB_RENDER_OWNER_ID')),
+        VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
+        SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]
+    collector = None if args.demo else Collector(adapters, store)
+    server = criar(cfg, store, demo=args.demo, collector=collector)
     try:
         abrir_janela(server, ip, cfg.token, collector.iniciar if collector else None, args.demo)
     finally:
