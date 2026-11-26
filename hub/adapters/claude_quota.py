@@ -2,41 +2,85 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 
-from .base import Adapter
+from .command_quota import ComandoQuotaAdapter
 
 
-class ClaudeQuotaAdapter(Adapter):
-    def __init__(self, path=None):
-        super().__init__('claude_quota', 30, timeout_s=2)
+def _iso_reset(value):
+    return value if isinstance(value, str) else None
+
+
+def analisar_claude(stdout):
+    for line in stdout.splitlines():
+        try: message = json.loads(line)
+        except (ValueError, TypeError): continue
+        if message.get('type') != 'control_response' or message.get('response', {}).get('request_id') != 'hub-usage':
+            continue
+        response = message.get('response', {}).get('response')
+        if not isinstance(response, dict): return None
+        limits = response.get('rate_limits') or {}
+        if not isinstance(limits, dict): return None
+        plan = response.get('subscription_type')
+        plan = plan.capitalize() if isinstance(plan, str) and plan else None
+        windows = []
+        for key, label in (('five_hour', 'Sessão'), ('seven_day', 'Semanal')):
+            row = limits.get(key)
+            if isinstance(row, dict) and isinstance(row.get('utilization'), (int, float)):
+                windows.append({'nome': label, 'pct': max(0, min(100, round(row['utilization']))), 'reinicia_em': _iso_reset(row.get('resets_at'))})
+        models = []
+        for row in limits.get('model_scoped') or []:
+            if isinstance(row, dict) and isinstance(row.get('utilization'), (int, float)):
+                models.append({'titulo': str(row.get('display_name') or 'Modelo'), 'item': {'nome': 'Semanal', 'pct': max(0, min(100, round(row['utilization']))), 'reinicia_em': _iso_reset(row.get('resets_at'))}})
+        if not models:
+            for row in limits.get('limits') or []:
+                if isinstance(row, dict) and row.get('kind') == 'weekly_scoped' and isinstance(row.get('percent'), (int, float)):
+                    scope = row.get('scope') or {}
+                    model = (scope.get('model') or {}).get('display_name') or 'Modelo'
+                    models.append({'titulo': str(model), 'item': {'nome': 'Semanal', 'pct': max(0, min(100, round(row['percent']))), 'reinicia_em': _iso_reset(row.get('resets_at'))}})
+        if not windows and not models: return None
+        return {'plano': plan, 'grupos': [{'titulo': 'Limites do plano', 'itens': windows}] + [{'titulo': model['titulo'], 'itens': [model['item']]} for model in models]}
+    return None
+
+
+class ClaudeQuotaAdapter(ComandoQuotaAdapter):
+    REQUEST_ID = 'hub-usage'
+    def __init__(self, path=None, initial_delay_s=0):
+        super().__init__('claude_quota', 300, 30,
+                         ['claude', '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--no-session-persistence'],
+                         analisar_claude, initial_delay_s)
         self.path = Path(path) if path else Path.home() / '.claude' / 'hub-rate-limits.json'
 
-    def detalhe(self, id='claude'):
-        data = self._ler()
-        if data.get('estado') != 'ok': return {'id': id, 'nome': 'Claude Code', 'plano': None, 'grupos': []}
-        return {'id': id, 'nome': 'Claude Code', 'plano': None, 'grupos': [{'titulo': 'Limites do plano', 'itens': [{'nome': item.get('nome'), 'pct': item.get('pct'), 'reinicia_em': item.get('reinicia_em')} for item in data.get('limites', [])]}]}
+    def stdin(self):
+        return json.dumps({'type': 'control_request', 'request_id': self.REQUEST_ID,
+                           'request': {'subtype': 'get_usage', 'skip_behaviors': True}}) + '\n'
 
-    def _ler(self):
+    def _ler_statusline(self):
         try:
             data = json.loads(self.path.read_text(encoding='utf-8'))
             updated = datetime.fromisoformat(data['atualizado_em'].replace('Z', '+00:00'))
-            if updated.tzinfo is None:
-                updated = updated.replace(tzinfo=timezone.utc)
-            age = (datetime.now(timezone.utc) - updated).total_seconds()
-            if age > 900:
-                return {'estado': 'velho', 'limites': []}
+            if updated.tzinfo is None: updated = updated.replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - updated).total_seconds() > 900: return {'_estado': 'velho'}
             limits = data.get('limites')
-            if not isinstance(limits, list) or not limits:
-                return {'estado': 'sem_dados', 'limites': []}
-            return {'estado': 'ok', 'limites': limits}
-        except FileNotFoundError:
-            return {'estado': 'sem_dados', 'limites': []}
-        except (OSError, ValueError, KeyError, TypeError):
-            return {'estado': 'sem_dados', 'limites': []}
+            if not isinstance(limits, list) or not limits: return {'_estado': 'sem_dados'}
+            items = [{'nome': item.get('nome'), 'pct': item.get('pct'), 'reinicia_em': item.get('reinicia_em')} for item in limits if isinstance(item, dict) and isinstance(item.get('pct'), (int, float))]
+            if not items: return None
+            session = next((item for item in items if item['nome'] == 'Sessão'), items[0])
+            return {'plano': None, 'grupos': [{'titulo': 'Limites do plano', 'itens': items}], 'pct': session['pct']}
+        except FileNotFoundError: return None
+        except (OSError, ValueError, TypeError, KeyError): return {'_estado': 'sem_dados'}
+
+    def _current(self):
+        result = self.consultar()
+        return result or self._ler_statusline()
 
     def coletar(self):
-        data = self._ler()
-        if data['estado'] != 'ok': return {'estado': data['estado'], 'provedores': []}
-        return {'estado': 'ok', 'provedores': [
-            {'id': 'claude', 'nome': 'Claude Code', 'plano': None, 'rotulo': item.get('rotulo') or item.get('nome'), 'pct': item.get('pct'), 'estado': 'ok'}
-            for item in data['limites']
-        ]}
+        result = self._current()
+        if result is None or result.get('_estado'):
+            return {'estado': result.get('_estado', 'sem_dados') if result else 'sem_dados', 'valor': {'provedores': []}}
+        session = next((item for item in result['grupos'][0]['itens'] if item['nome'] == 'Sessão'), None)
+        value = {'provedores': [{'id': 'claude', 'nome': 'Claude Code', 'plano': result.get('plano'), 'rotulo': 'Sessão', 'pct': session['pct'] if session else None, 'reinicia_em': session.get('reinicia_em') if session else None, 'estado': 'ok'}]}
+        return {'estado': 'ok', 'valor': value}
+
+    def detalhe(self, id='claude'):
+        result = self._current()
+        if result is None: return {'id': id, 'nome': 'Claude Code', 'plano': None, 'estado': 'sem_dados', 'grupos': []}
+        return {'id': id, 'nome': 'Claude Code', 'plano': result.get('plano'), 'estado': 'ok', 'grupos': result['grupos']}
