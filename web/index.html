@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>Hub iPad</title>
+  <meta name="viewport" content="width=1024, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <link rel="stylesheet" href="css/tokens.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/glance.css">
+</head>
+<body>
+  <div id="app">
+    <main id="dashboard-root">
+      <!-- 1. Cabeçalho -->
+      <header class="dashboard-header">
+        <div class="header-left">
+          <span class="brand-title">hub</span>
+          <span class="status-dot" id="header-status-dot"></span>
+          <span class="status-label" id="header-status-label">PC LIGADO</span>
+        </div>
+        <div class="header-right">
+          <button class="btn-layout" id="btn-layout" type="button">
+            <svg viewBox="0 0 24 24">
+              <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+            </svg>
+            <span>EDITAR LAYOUT</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- 2. Faixa do Computador (4 cartões) -->
+      <section class="row-pc" id="section-pc">
+        <div class="card-panel card-cpu" id="card-cpu"></div>
+        <div class="card-panel card-memory" id="card-memory"></div>
+        <div class="card-panel card-network" id="card-network"></div>
+        <div class="card-panel card-disk-battery" id="card-disk-battery"></div>
+      </section>
+
+      <!-- 3. Faixa do Meio: Cotas de IA e Foco da Semana -->
+      <section class="row-middle" id="section-middle">
+        <div class="card-panel card-cotas" id="card-cotas"></div>
+        <div class="card-panel card-foco" id="card-foco"></div>
+      </section>
+
+      <!-- 4. Faixa de Serviços (4 cartões) -->
+      <section class="section-services" id="section-services">
+        <div class="section-services-title">SERVIÇOS</div>
+        <div class="row-services" id="row-services">
+          <div class="card-panel service-card" id="card-service-github" data-service="github"></div>
+          <div class="card-panel service-card" id="card-service-render" data-service="render"></div>
+          <div class="card-panel service-card" id="card-service-supabase" data-service="supabase"></div>
+          <div class="card-panel service-card" id="card-service-vercel" data-service="vercel"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Glance Modal Overlay (Zen style) -->
+    <div id="glance-overlay" class="glance-overlay" aria-hidden="true">
+      <div class="glance-backdrop" id="glance-backdrop"></div>
+      <div class="glance-container">
+        <button class="glance-close-btn" id="glance-close-btn" type="button" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="16" height="16">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+        <div class="glance-panel" id="glance-panel" role="dialog" aria-modal="true">
+          <!-- O conteúdo do glance ativo é inserido aqui -->
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

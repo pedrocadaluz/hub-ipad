@@ -1,0 +1,87 @@
+{
+  "deploys": [
+    {
+      "projeto": "front-web",
+      "estado": "pronto",
+      "branch": "main",
+      "mensagem": "feat: tela de login responsiva",
+      "duracao_s": 72,
+      "em": "há 1 dia"
+    },
+    {
+      "projeto": "front-web",
+      "estado": "pronto",
+      "branch": "feat/carrinho",
+      "mensagem": "fix: cálculo de frete com cupom",
+      "duracao_s": 65,
+      "em": "há 2 dias"
+    },
+    {
+      "projeto": "front-web",
+      "estado": "erro",
+      "branch": "fix/auth",
+      "mensagem": "test: cobertura de autenticação",
+      "duracao_s": 34,
+      "em": "há 3 dias"
+    },
+    {
+      "projeto": "front-web",
+      "estado": "pronto",
+      "branch": "main",
+      "mensagem": "refactor: componentes de UI",
+      "duracao_s": 80,
+      "em": "há 4 dias"
+    },
+    {
+      "projeto": "front-web",
+      "estado": "pronto",
+      "branch": "main",
+      "mensagem": "release: versão 1.4.0",
+      "duracao_s": 91,
+      "em": "há 5 dias"
+    }
+  ],
+  "log_build": [
+    {
+      "hora": "11:14:02",
+      "mensagem": "Cloning github.com/pedrocadaluz/front-web (branch: main, commit: 4f82a19)"
+    },
+    {
+      "hora": "11:14:05",
+      "mensagem": "Cloned in 2.8s"
+    },
+    {
+      "hora": "11:14:06",
+      "mensagem": "Running build in Washington, D.C., USA (East) – iad1"
+    },
+    {
+      "hora": "11:14:08",
+      "mensagem": "Detected package manager: npm"
+    },
+    {
+      "hora": "11:14:10",
+      "mensagem": "Running npm install"
+    },
+    {
+      "hora": "11:14:32",
+      "mensagem": "Installed 42 packages in 22s"
+    },
+    {
+      "hora": "11:14:35",
+      "mensagem": "Running build script (npm run build)"
+    },
+    {
+      "hora": "11:15:01",
+      "mensagem": "Compiled 18 pages in 26s"
+    },
+    {
+      "hora": "11:15:10",
+      "mensagem": "Generated static pages and assets"
+    },
+    {
+      "hora": "11:15:14",
+      "mensagem": "Build concluído com sucesso em 1 min 12 s"
+    }
+  ],
+  "logs_privados": true
+}

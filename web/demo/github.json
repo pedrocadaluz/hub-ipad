@@ -1,0 +1,59 @@
+{
+  "repos": [
+    {
+      "nome": "portal-corretor",
+      "branch": "main",
+      "ultimo_push_em": "há 12 min",
+      "prs_abertos": 2,
+      "ci": "verde"
+    },
+    {
+      "nome": "app-cliente",
+      "branch": "main",
+      "ultimo_push_em": "há 3 h",
+      "prs_abertos": 0,
+      "ci": "verde"
+    },
+    {
+      "nome": "crm-backend",
+      "branch": "dev",
+      "ultimo_push_em": "há 1 dia",
+      "prs_abertos": 1,
+      "ci": "falhou"
+    },
+    {
+      "nome": "site-institucional",
+      "branch": "main",
+      "ultimo_push_em": "há 4 dias",
+      "prs_abertos": 0,
+      "ci": "verde"
+    },
+    {
+      "nome": "hub",
+      "branch": "main",
+      "ultimo_push_em": "há 5 min",
+      "prs_abertos": 0,
+      "ci": "rodando"
+    }
+  ],
+  "prs": [
+    {
+      "titulo": "Adicionar webhook de pagamento",
+      "repo": "portal-corretor",
+      "aberto_em": "há 2 h",
+      "ci": "verde"
+    },
+    {
+      "titulo": "Ajustar máscara de CPF",
+      "repo": "portal-corretor",
+      "aberto_em": "há 5 h",
+      "ci": "verde"
+    },
+    {
+      "titulo": "Refatorar autenticação",
+      "repo": "crm-backend",
+      "aberto_em": "há 1 dia",
+      "ci": "falhou"
+    }
+  ]
+}

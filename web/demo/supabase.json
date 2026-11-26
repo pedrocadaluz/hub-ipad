@@ -1,0 +1,61 @@
+{
+  "projeto": "banco-principal",
+  "status": "aviso",
+  "compute": "NANO",
+  "ultima_migration": "137_integracoes...",
+  "ultimo_backup": null,
+  "recursos": {
+    "cpu_pct": 2,
+    "disco_pct": 17,
+    "ram_pct": 49,
+    "conexoes": [
+      6,
+      60
+    ]
+  },
+  "servicos": {
+    "postgres": {
+      "avisos": 1,
+      "erros": 0,
+      "serie": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1,
+        2,
+        1,
+        0,
+        0
+      ]
+    },
+    "edge_functions": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    },
+    "auth": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    },
+    "storage": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    },
+    "realtime": {
+      "avisos": 0,
+      "erros": 0,
+      "serie": []
+    }
+  },
+  "avisos_seguranca": [
+    {
+      "mensagem": "Proteção contra senhas vazadas desativada"
+    }
+  ]
+}

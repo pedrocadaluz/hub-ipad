@@ -1,0 +1,32 @@
+{
+  "id": "outras",
+  "nome": "Outras cotas",
+  "plano": "GPT, Gemini, Fable e outras",
+  "grupos": [
+    {
+      "titulo": "Modelos e Provedores",
+      "itens": [
+        {
+          "nome": "GPT",
+          "pct": 15,
+          "reinicia_em": "2026-11-26T14:30:00-03:00"
+        },
+        {
+          "nome": "Gemini",
+          "pct": 8,
+          "reinicia_em": "2026-11-26T16:00:00-03:00"
+        },
+        {
+          "nome": "Fable",
+          "pct": 5,
+          "reinicia_em": "2026-11-27T00:00:00-03:00"
+        },
+        {
+          "nome": "Outras",
+          "pct": 0,
+          "reinicia_em": null
+        }
+      ]
+    }
+  ]
+}

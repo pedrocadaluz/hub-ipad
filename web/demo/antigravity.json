@@ -1,0 +1,37 @@
+{
+  "id": "antigravity",
+  "nome": "Antigravity",
+  "plano": null,
+  "grupos": [
+    {
+      "titulo": "Modelos Gemini",
+      "itens": [
+        {
+          "nome": "Semanal",
+          "pct": 0,
+          "reinicia_em": "2026-12-03T11:30:00-03:00"
+        },
+        {
+          "nome": "Sessão",
+          "pct": 0,
+          "reinicia_em": "2026-11-26T16:30:00-03:00"
+        }
+      ]
+    },
+    {
+      "titulo": "Modelos Claude e GPT",
+      "itens": [
+        {
+          "nome": "Semanal",
+          "pct": 0,
+          "reinicia_em": "2026-11-26T11:30:00-03:00"
+        },
+        {
+          "nome": "Sessão",
+          "pct": 0,
+          "reinicia_em": "2026-11-26T11:30:00-03:00"
+        }
+      ]
+    }
+  ]
+}

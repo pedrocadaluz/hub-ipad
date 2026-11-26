@@ -1,0 +1,22 @@
+{
+  "id": "codex",
+  "nome": "Codex",
+  "plano": "Plus",
+  "grupos": [
+    {
+      "titulo": "Limites do plano",
+      "itens": [
+        {
+          "nome": "Sessão",
+          "pct": 0,
+          "reinicia_em": "2026-11-26T16:30:00-03:00"
+        },
+        {
+          "nome": "Semanal",
+          "pct": 0,
+          "reinicia_em": "2026-12-03T11:30:00-03:00"
+        }
+      ]
+    }
+  ]
+}
