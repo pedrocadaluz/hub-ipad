@@ -651,10 +651,17 @@ html, body {
    5. MODO DE EDIÇÃO DE LAYOUT
    ========================================================================== */
 .edit-mode-active .card-panel,
-.edit-mode-active .service-card {
+.edit-mode-active .service-card,
+.edit-mode-active #section-services {
   border-style: dashed;
   border-color: var(--accent-orange);
   position: relative;
+}
+
+.edit-mode-active #section-services {
+  border-width: 1px;
+  border-radius: var(--radius-panel);
+  padding: 30px 10px 10px 10px;
 }
 
 .edit-control-bar {

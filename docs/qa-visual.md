@@ -1,0 +1,72 @@
+# Relatório de QA Visual e Compatibilidade - Hub iPad
+
+Data: 26/11/2026
+Autor: Prisma (Front-end e Design)
+Ambiente de teste: Resolução nativa de viewport CSS 1024 x 768 px (iPad mini 4 / iPadOS 15.8)
+
+---
+
+## 1. Resumo Executivo
+
+A interface do Hub iPad foi construída com fidelidade visual à imagem-alvo (`referencia/interface-alvo.png`), respeitando a paleta de cores escura quente (`#14110F` fundo, `#1E1A17` painéis, `#2C2622` bordas, `#E8833A` acento), medidas e proporções sem gerar rolagem vertical em 1024x768.
+
+Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços) foram implementados conforme o padrão unificado de overlay flutuante centralizado (~84% x 88%), escurecendo o dashboard de fundo e aplicando leve redução de escala (efeito Zen Browser), com um único botão circular (X) externo no canto superior direito e fechamento por toque/clique no fundo ou pela tecla Esc.
+
+---
+
+## 2. Checklist de Compatibilidade - Safari 15.6 (iPadOS 15.8)
+
+| Requisito | Status | Verificação |
+|---|---|---|
+| Sem seletores `:has()` | Conforme | Validação em todos os arquivos CSS |
+| Sem Container Queries (`@container`) | Conforme | Layout baseado em CSS Grid e Flexbox com unidades fixas e relativas suportadas |
+| Sem unidades `dvh`, `lvh`, `svh` | Conforme | Utilizado `100vh` e limites explícitos de 1024x768 px |
+| Sem método `Array.at()` | Conforme | Utilizada indexação clássica `[i]` ou `[length - 1]` |
+| Sem top-level `await` | Conforme | Todo código assíncrono envelopado em funções `async` |
+| Fontes locais OFL | Conforme | Inter e IBM Plex Mono em formato WOFF2 carregadas de `web/fonts/` |
+| Algarismos tabulares | Conforme | `font-feature-settings: "tnum"` e `font-variant-numeric: tabular-nums` aplicados |
+| SVG puro sem dependências | Conforme | Todos os anéis, sparklines e logos desenhados em SVG puro inline |
+
+---
+
+## 3. Verificação por Componente e Telas
+
+### Tela Principal (Dashboard)
+- **Cabeçalho:** Marca `hub` em minúsculo negrito, ponto verde com rótulo `PC LIGADO` (muda discretamente para `RECONECTANDO` em falha de rede), e botão `EDITAR LAYOUT` com ícone de lápis.
+- **Faixa do Computador (PC):**
+  - CPU: anel fino com percentual central, valor numérico mono de 26px e sparkline com histórico dos últimos 60 segundos.
+  - Memória: anel com percentual e fração tabular `9,8 / 16 GB`.
+  - Internet: taxas de download `↓ 18,4 Mb/s` e upload `↑ 2,1 Mb/s` com barras finas proporcionais e sparkline de atividade.
+  - Disco e Bateria: cartão dividido por linha fina; disco com barra e percentual; bateria com ícone de raio (*bolt*) para recarga e percentual grande (suporta valor nulo exibindo "sem bateria").
+- **Faixa do Meio:**
+  - Cotas de IA: linhas de Claude Code, Codex e Antigravity com logos SVG monocromáticos, barras de progresso contínuas na cor do provedor, percentuais e setas `›`. Linha discreta `OUTRAS COTAS`.
+  - Foco da Semana: lista ordenada de 1 a 4 com espaçamento folgado. Rodapé com cadeado, tag `OCULTO POR PADRÃO` e botão de alternância `REVELAR` / `OCULTAR` com efeito de desfoque nos textos sensíveis.
+- **Faixa de Serviços:**
+  - 4 cartões com proporções idênticas: GitHub, Render, Supabase e Vercel, com logos em SVG, pontos de status e resumo em caixa alta pequena.
+
+### Modo Edição de Layout (F7)
+- Ao clicar em `EDITAR LAYOUT`, o botão se transforma em `CONCLUIR` e exibe o botão auxiliar `RESTAURAR PADRÃO`.
+- Os blocos recebem borda tracejada em laranja acento e barra superior com alças de reordenação (`‹` e `›`) e botão de visibilidade (`VISÍVEL` / `OCULTO`).
+- Blocos marcados como ocultos ficam esmaecidos no modo de edição e somem na visualização normal.
+- As preferências são salvas via `PUT /api/layout` e guardadas em `localStorage`.
+
+### Glances Interativos (F5)
+1. **Claude Code (Max):** seções "Limites do plano" e "Fable" com barras segmentadas de 40 divisões arredondadas (2% sessão, 47% semanal, 5% Fable) e prazos de reinício formatados.
+2. **Codex (Plus):** limites com barras segmentadas verdes (0% sessão em 5 horas, 0% semanal em 7 dias).
+3. **Antigravity:** grupos "Modelos Gemini" e "Modelos Claude e GPT" com barras em tom azul-ardósia.
+4. **Outras Cotas:** lista com GPT, Gemini, Fable e Outras com barras e percentuais.
+5. **GitHub:** grade com tabela à esquerda (repositórios, branches em badges, último push, PRs e pontos de status de CI) e card lateral com PRs abertos.
+6. **Render:** lista de serviços no ar à esquerda; atividade recente à direita com timeline de deploys e terminal de logs com máscara de dados sensíveis e botão para revelar.
+7. **Vercel:** histórico de deploys recentes à esquerda com tags de status (`PRONTO`, `CONSTRUINDO`, `ERRO`) e terminal de log de build em fonte mono à direita.
+8. **Supabase:** faixa de 4 tiles de status (saudável, computação NANO, migração truncada, backup em alerta âmbar), linha de métricas de recursos, grade de 5 serviços (Postgres, Edge Functions, Auth, Storage, Realtime) com contadores e mini-gráficos, e card inferior de avisos de segurança.
+
+---
+
+## 4. Apontamentos sobre o Backend da Forja (Modo Demo)
+
+Durante a integração em F6 com o servidor local (`python -m hub.launcher --demo`), foram catalogadas as seguintes pendências para acompanhamento da Forja:
+
+1. **Rota raiz com 401 mesmo autenticado:** Em `hub/server.py`, a verificação de `parsed.path == '/' and not query` retorna `401 Unauthorized` de forma estática antes de checar se o cookie `hub_sessao` já estava presente nos cabeçalhos.
+2. **Caracteres de acentuação corrompidos:** Em `hub/server.py`, strings estáticas como `'Janela de sess?o'` e `'Falha ao consultar o servi?o.'` contêm pontos de interrogação no lugar de caracteres acentuados.
+3. **Resumo de serviços no `demo_estado()`:** O arquivo `hub/demo.py` retorna os quatro serviços com status `sem_dados` e resumo `'SEM DADOS'` por padrão. O front-end exibiu o estado corretamente, e possui fallback enriquecido em `web/demo/estado.json` para demonstração visual completa.
+4. **Logs privados e listas vazias em Vercel e Render no demo do backend:** Em `hub/demo.py`, `deploys` de Vercel e `logs` de Render retornam vazios/nulos por padrão. O front-end possui dados complementares em `web/demo/`.

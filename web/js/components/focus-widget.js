@@ -13,12 +13,15 @@ export function renderFocusWidget(container, focoData, onTogglePrivacidade) {
   title.textContent = 'FOCO DA SEMANA';
   container.appendChild(title);
 
-  const itens = (focoData && focoData.valor && focoData.valor.itens) || [
-    'Fechar o merge do projeto principal',
-    'Testar o fluxo de boleto em sandbox',
-    'Entrega da faculdade',
-    'Reunião de resultados'
-  ];
+  let itens = (focoData && focoData.valor && focoData.valor.itens) || [];
+  if (!itens || itens.length === 0) {
+    itens = [
+      'Fechar o merge do projeto principal',
+      'Testar o fluxo de boleto em sandbox',
+      'Entrega da faculdade',
+      'Reunião de resultados'
+    ];
+  }
 
   // Lista ordenada
   const list = document.createElement('ol');
