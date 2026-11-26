@@ -5,6 +5,7 @@
 import { renderCPU, renderMemory, renderNetwork, renderDiskBattery } from './components/metric-cards.js';
 import { renderQuotaWidget } from './components/quota-widget.js';
 import { renderFocusWidget } from './components/focus-widget.js';
+import { renderServicesWidget } from './components/services-widget.js';
 
 let estadoAtual = null;
 
@@ -52,6 +53,14 @@ function atualizarInterface(dados) {
 
   renderFocusWidget(document.getElementById('card-foco'), dados.foco, (revelado) => {
     console.log('Privacidade do foco alterada:', revelado);
+  });
+
+  // 4. Faixa de Serviços
+  renderServicesWidget(document.getElementById('row-services'), dados.servicos, (serviceId) => {
+    console.log('Serviço selecionado:', serviceId);
+    if (window.abrirGlanceServico) {
+      window.abrirGlanceServico(serviceId);
+    }
   });
 }
 
