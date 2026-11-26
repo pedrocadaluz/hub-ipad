@@ -39,6 +39,18 @@ class Collector:
         for thread in self._threads:
             thread.join(max(0, prazo - time.monotonic()))
 
+    def _erro(self, adapter, mensagem, classe_excecao, inicio):
+        diagnostico = getattr(adapter, '_diagnostico', None)
+        if diagnostico:
+            try:
+                diagnostico.registrar_comando(adapter.id, 'coletar', None,
+                    (time.monotonic() - inicio) * 1000, classe_excecao)
+            except OSError:
+                pass
+        self.store.set(adapter.id, Bloco('erro', _agora(), {
+            'mensagem': mensagem, 'status': 'erro', 'resumo': mensagem,
+        }))
+
     def _loop(self, adapter) -> None:
         falhas = 0
         call_thread = None
@@ -56,18 +68,18 @@ class Collector:
             def run():
                 try:
                     result.append((True, adapter.coletar()))
-                except Exception:
-                    result.append((False, None))
+                except Exception as error:
+                    result.append((False, type(error).__name__))
                 finally:
                     done.set()
 
             call_thread = Thread(target=run, name=f'hub-call-{adapter.id}', daemon=True)
             call_thread.start()
-            if not done.wait(adapter.timeout_s):
-                self.store.set(adapter.id, Bloco('erro', _agora(), {'mensagem': 'Tempo limite excedido'}))
+            if not done.wait(getattr(adapter, 'timeout_coleta_s', adapter.timeout_s)):
+                self._erro(adapter, 'Tempo limite excedido na coleta', 'TimeoutError', inicio)
                 falhas += 1
             elif not result[0][0]:
-                self.store.set(adapter.id, Bloco('erro', _agora(), {'mensagem': 'Falha na coleta'}))
+                self._erro(adapter, 'Falha na coleta', result[0][1], inicio)
                 falhas += 1
             else:
                 value = result[0][1]

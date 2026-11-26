@@ -18,6 +18,8 @@ class GitHubAdapter(ApiAdapter):
 
     def __init__(self, token=None, fetch=None, sleep=None, graphql=None, preferencias_file=None, clock=None):
         super().__init__('github', token, 300, fetch=fetch, sleep=sleep or time.sleep)
+        # O resumo agrega ate 30 repositorios; timeout_s continua sendo por HTTP.
+        self.timeout_coleta_s = 120
         self.graphql = graphql
         self.preferencias_file = Path(preferencias_file) if preferencias_file else None
         self._clock = clock or time.monotonic
@@ -175,7 +177,7 @@ class GitHubAdapter(ApiAdapter):
             combined_state = {'success': 'verde', 'failure': 'falhou', 'error': 'falhou', 'pending': 'rodando'}.get(state, 'sem')
         except (PermissionError, RuntimeError):
             combined_state = 'erro'
-        if workflow_state == combined_state == 'erro':
+        if 'erro' in (workflow_state, combined_state):
             return 'erro'
         if 'falhou' in (workflow_state, combined_state):
             return 'falhou'
@@ -215,15 +217,26 @@ class GitHubAdapter(ApiAdapter):
     def coletar(self):
         if not self.token:
             return self._missing()
+        started = time.perf_counter()
+        stage = 'consultar_dados_resumo'
         try:
             detail = self._detalhe_atual()
+            stage = 'montar_resumo'
             count = sum(repo['prs_abertos'] or 0 for repo in detail['repos'])
             states = [repo['ci'] for repo in detail['repos']]
-            status = 'erro' if detail.get('prs_erro') or 'erro' in states else ('aviso' if 'falhou' in states or any(state != 'verde' for state in states) else 'ok')
-            label = {'erro': 'vermelho', 'aviso': 'com alertas', 'ok': 'verde'}[status]
+            status = 'erro' if detail.get('prs_erro') or 'erro' in states else ('aviso' if 'falhou' in states or 'sem' in states else 'ok')
+            label = 'vermelho' if status == 'erro' else 'com alertas' if status == 'aviso' else 'rodando' if 'rodando' in states else 'verde'
             return {'estado': 'ok', 'status': status, 'resumo': f'{count} PRs abertos · CI {label}', 'repos': len(detail['repos'])}
-        except (PermissionError, RuntimeError) as error:
-            return self._error(error)
+        except Exception as error:
+            if self._diagnostico:
+                try:
+                    self._diagnostico.registrar_comando(self.id, stage, None,
+                        (time.perf_counter() - started) * 1000, type(error).__name__)
+                except OSError:
+                    pass
+            if stage == 'consultar_dados_resumo' and isinstance(error, (PermissionError, RuntimeError)):
+                return self._error(error)
+            return {'estado': 'erro', 'status': 'erro', 'resumo': 'Falha ao montar o resumo'}
 
     def detalhe(self, id='github', revelado=False):
         if not self.token:
