@@ -4,17 +4,19 @@ from datetime import date
 from pathlib import Path
 
 from .base import Adapter
+from ..config import arquivo_foco_valido
+from ..mask import mascarar
 
 
 class FocoAdapter(Adapter):
     def __init__(self, path=None):
         super().__init__('foco', 30, timeout_s=2)
         configured = path or os.environ.get('HUB_FOCO_ARQUIVO')
-        self.path = Path(configured) if configured else None
+        self.path = Path(configured) if arquivo_foco_valido(configured) else None
 
     def coletar(self):
         vazio = {'titulo': '', 'semana': '', 'secoes': []}
-        if self.path is None:
+        if self.path is None or not arquivo_foco_valido(self.path):
             return {'estado': 'sem_dados', 'valor': vazio}
         try:
             lines = self.path.read_text(encoding='utf-8').splitlines()
@@ -88,7 +90,7 @@ class FocoAdapter(Adapter):
         text = re.sub(r'\[\[([^\]]+)\]\]', link, text)
         text = re.sub(r'\*\*(.*?)\*\*|__(.*?)__', lambda match: match.group(1) or match.group(2), text)
         text = text.replace('`', '')
-        return ' '.join(text.split())
+        return ' '.join(mascarar(text).split())
 
     @staticmethod
     def _limitar(text):

@@ -1,3 +1,4 @@
+﻿from pathlib import Path
 from datetime import datetime, timezone
 import json
 import threading
@@ -10,7 +11,7 @@ from hub.state import Bloco, Store
 
 def test_foco_remove_markdown(tmp_path):
     path = tmp_path / 'foco.md'
-    path.write_text('''---\nsemana: 2026-11-09 a 2026-11-15\n---\n# Título original\n## As 4 linhas fixas\n1. GPE / **Mobile**\n   - App: `v3` [[release]]\n''', encoding='utf-8')
+    path.write_text('''---\nsemana: 2026-11-09 a 2026-11-15\n---\n# TÃ­tulo original\n## As 4 linhas fixas\n1. GPE / **Mobile**\n   - App: `v3` [[release]]\n''', encoding='utf-8')
     result = FocoAdapter(path=path).coletar()
     assert result['valor']['titulo'] == 'Foco da semana: 09/11 (seg) a 15/11 (dom)'
     assert result['valor']['semana'] == '09/11 a 15/11'
@@ -19,7 +20,7 @@ def test_foco_remove_markdown(tmp_path):
 
 def test_foco_ignora_citacoes(tmp_path):
     path = tmp_path / 'foco.md'
-    path.write_text('## Semana\n> - item citado\n- item real\n> texto de citação\n', encoding='utf-8')
+    path.write_text('## Semana\n> - item citado\n- item real\n> texto de citaÃ§Ã£o\n', encoding='utf-8')
     result = FocoAdapter(path=path).coletar()
     assert result['valor']['secoes'][0]['itens'] == [{'texto': 'item real', 'subitens': []}]
 
@@ -28,7 +29,7 @@ def test_foco_limites(tmp_path):
     path = tmp_path / 'foco.md'
     lines = ['## Tarefas']
     for index in range(21):
-        lines.extend([f'- {index}: ' + 'x' * 320, f'  - subitem {index}'])
+        lines.extend([f'- {index}: ' + 'texto comum ' * 30, f'  - subitem {index}'])
     path.write_text('\n'.join(lines), encoding='utf-8')
     items = FocoAdapter(path=path).coletar()['valor']['secoes'][0]['itens']
     flattened = [text for item in items for text in [item['texto'], *item['subitens']]]
@@ -88,3 +89,27 @@ def test_foco_sem_configuracao_entrega_contrato_sem_dados(tmp_path):
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_foco_mascara_credenciais_em_todos_os_textos(tmp_path):
+    token = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.assinatura-ficticia-xyz'
+    secret = 'senha-ficticia-para-teste'
+    path = tmp_path / 'foco.md'
+    path.write_text(f'# token: {token}\n## password=\n- authorization: Bearer {secret}\n', encoding='utf-8')
+    value = FocoAdapter(path=path).coletar()['valor']
+    flattened = [value['titulo'], *(section['titulo'] for section in value['secoes']), *(item['texto'] for section in value['secoes'] for item in section['itens'])]
+    assert token not in str(flattened)
+    assert secret not in str(flattened)
+
+
+def test_foco_recusa_link_e_extensao_nao_permitida(tmp_path, monkeypatch):
+    path = tmp_path / 'foco.txt'
+    path.write_text('- item', encoding='utf-8')
+    original = Path.is_symlink
+    monkeypatch.setattr(Path, 'is_symlink', lambda candidate: candidate == path or original(candidate))
+    assert FocoAdapter(path=path).coletar()['estado'] == 'sem_dados'
+    monkeypatch.setattr(Path, 'is_symlink', original)
+    assert FocoAdapter(path=tmp_path).coletar()['estado'] == 'sem_dados'
+    invalid = tmp_path / 'foco.json'
+    invalid.write_text('- item', encoding='utf-8')
+    assert FocoAdapter(path=invalid).coletar()['estado'] == 'sem_dados'
