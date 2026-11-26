@@ -140,13 +140,10 @@
       "ultima_migration": "142_novos_campos...",
       "ultimo_backup": "há 3 h",
       "recursos": {
-        "cpu_pct": 1,
+        "cpu_pct": null,
         "disco_pct": 9,
-        "ram_pct": 26,
-        "conexoes": [
-          2,
-          60
-        ]
+        "ram_pct": null,
+        "conexoes": null
       },
       "servicos": {
         "postgres": {
@@ -167,11 +164,7 @@
             0
           ]
         },
-        "edge_functions": {
-          "avisos": 0,
-          "erros": 0,
-          "serie": []
-        },
+        "edge_functions": null,
         "auth": {
           "avisos": 0,
           "erros": 0,
@@ -188,11 +181,7 @@
           "serie": []
         }
       },
-      "avisos_seguranca": [
-        {
-          "mensagem": "Todas as políticas de RLS e MFA ativas"
-        }
-      ]
+      "avisos_seguranca": null
     }
   }
 }

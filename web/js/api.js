@@ -91,6 +91,12 @@ export async function buscarDetalheServico(serviceId, queryParams = null) {
     if (res.ok) {
       return await res.json();
     }
+    try {
+      const errJson = await res.json();
+      if (errJson && (errJson.estado === 'erro' || errJson.mensagem)) {
+        return errJson;
+      }
+    } catch (_) {}
   } catch (_) {}
 
   if (modoDemoAtivo()) {

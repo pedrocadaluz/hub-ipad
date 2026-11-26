@@ -17,27 +17,41 @@ function createSupabaseIcon() {
 function renderSupabaseBody(container, data) {
   container.innerHTML = '';
 
+  if (!data || data.estado === 'erro') {
+    const errCard = document.createElement('div');
+    errCard.className = 'supabase-error-card';
+    const dot = document.createElement('span');
+    dot.className = 'status-dot error';
+    const msg = document.createElement('span');
+    msg.className = 'supabase-error-message';
+    msg.textContent = (data && data.mensagem) ? data.mensagem : 'Falha ao consultar o serviço.';
+    errCard.appendChild(dot);
+    errCard.appendChild(msg);
+    container.appendChild(errCard);
+    return;
+  }
+
   // 1. Faixa de 4 tiles de estatísticas
   const tilesRow = document.createElement('div');
   tilesRow.className = 'supabase-tiles-row';
 
-  const migracaoFormatada = truncarTexto(data.ultima_migration || '137_integracoes...', 22);
-
-  let statusText = 'Saudável';
+  // Tile 1: Status
+  let statusText = 'n/d';
   let statusClass = 'status-dot';
-  if (data.status === 'aviso') {
+  let statusDotColor = null;
+  if (data.status === 'ok') {
+    statusText = 'Saudável';
+    statusClass = 'status-dot';
+  } else if (data.status === 'aviso') {
     statusText = 'Aviso';
     statusClass = 'status-dot warn';
   } else if (data.status === 'erro') {
     statusText = 'Erro';
     statusClass = 'status-dot error';
+  } else {
+    statusDotColor = 'var(--text-muted)';
   }
 
-  let backupText = data.ultimo_backup || 'Nenhum';
-  let backupClass = data.ultimo_backup ? 'status-dot' : 'status-dot warn';
-  let backupColor = data.ultimo_backup ? 'var(--text-primary)' : 'var(--status-warn)';
-
-  // Tile 1: Status
   const tile1 = document.createElement('div');
   tile1.className = 'supabase-tile';
   const label1 = document.createElement('span');
@@ -47,6 +61,7 @@ function renderSupabaseBody(container, data) {
   val1.className = 'supabase-tile-val';
   const dot1 = document.createElement('span');
   dot1.className = statusClass;
+  if (statusDotColor) dot1.style.backgroundColor = statusDotColor;
   const txt1 = document.createElement('span');
   txt1.textContent = statusText;
   val1.appendChild(dot1);
@@ -62,7 +77,7 @@ function renderSupabaseBody(container, data) {
   label2.textContent = 'COMPUTE';
   const val2 = document.createElement('div');
   val2.className = 'supabase-tile-val';
-  val2.textContent = data.compute || 'NANO';
+  val2.textContent = (data.compute != null && data.compute !== '') ? data.compute : 'n/d';
   tile2.appendChild(label2);
   tile2.appendChild(val2);
 
@@ -75,7 +90,9 @@ function renderSupabaseBody(container, data) {
   const val3 = document.createElement('div');
   val3.className = 'supabase-tile-val tabular-nums';
   val3.style.fontSize = '12px';
-  val3.textContent = migracaoFormatada;
+  val3.textContent = (data.ultima_migration != null && data.ultima_migration !== '')
+    ? truncarTexto(data.ultima_migration, 22)
+    : 'n/d';
   tile3.appendChild(label3);
   tile3.appendChild(val3);
 
@@ -88,10 +105,17 @@ function renderSupabaseBody(container, data) {
   const val4 = document.createElement('div');
   val4.className = 'supabase-tile-val';
   const dot4 = document.createElement('span');
-  dot4.className = backupClass;
   const txt4 = document.createElement('span');
-  txt4.style.color = backupColor;
-  txt4.textContent = backupText;
+  if (data.ultimo_backup != null && data.ultimo_backup !== '') {
+    dot4.className = 'status-dot';
+    txt4.style.color = 'var(--text-primary)';
+    txt4.textContent = data.ultimo_backup;
+  } else {
+    dot4.className = 'status-dot';
+    dot4.style.backgroundColor = 'var(--text-muted)';
+    txt4.style.color = 'var(--text-secondary)';
+    txt4.textContent = 'n/d';
+  }
   val4.appendChild(dot4);
   val4.appendChild(txt4);
   tile4.appendChild(label4);
@@ -103,179 +127,261 @@ function renderSupabaseBody(container, data) {
   tilesRow.appendChild(tile4);
   container.appendChild(tilesRow);
 
-  // Linha de recursos
-  const rec = data.recursos || { cpu_pct: 2, disco_pct: 17, ram_pct: 49, conexoes: [6, 60] };
+  // 2. Linha de recursos
   const recLine = document.createElement('div');
   recLine.className = 'supabase-resources-line tabular-nums';
-  recLine.textContent = `CPU ${rec.cpu_pct}% · DISCO ${rec.disco_pct}% · RAM ${rec.ram_pct}% · ${rec.conexoes[0]}/${rec.conexoes[1]} conexões`;
-  container.appendChild(recLine);
+  if (!data.recursos) {
+    recLine.textContent = 'RECURSOS · indisponível';
+    recLine.style.color = 'var(--text-muted)';
+  } else {
+    const rec = data.recursos;
+    const cpu = rec.cpu_pct != null ? `${rec.cpu_pct}%` : 'n/d';
+    const disco = rec.disco_pct != null ? `${rec.disco_pct}%` : 'n/d';
+    const ram = rec.ram_pct != null ? `${rec.ram_pct}%` : 'n/d';
 
-  // 2. Grade de 5 serviços: Postgres, Edge Functions, Auth, Storage, Realtime
-  const servicesGrid = document.createElement('div');
-  servicesGrid.className = 'supabase-services-grid';
-
-  const servicosChaves = [
-    { key: 'postgres', label: 'POSTGRES' },
-    { key: 'edge_functions', label: 'EDGE FUNCTIONS' },
-    { key: 'auth', label: 'AUTH' },
-    { key: 'storage', label: 'STORAGE' },
-    { key: 'realtime', label: 'REALTIME' }
-  ];
-
-  servicosChaves.forEach(sc => {
-    const sInfo = (data.servicos && data.servicos[sc.key]) || { avisos: 0, erros: 0, serie: [] };
-    const tile = document.createElement('div');
-    tile.className = 'supabase-service-tile';
-
-    const sTitle = document.createElement('div');
-    sTitle.className = 'supabase-service-title';
-    sTitle.textContent = sc.label;
-    tile.appendChild(sTitle);
-
-    const counters = document.createElement('div');
-    counters.className = 'supabase-counters';
-
-    // Linha avisos
-    const rowAvisos = document.createElement('div');
-    rowAvisos.className = 'supabase-counter-row';
-    const leftAvisos = document.createElement('span');
-    leftAvisos.style.display = 'flex';
-    leftAvisos.style.alignItems = 'center';
-    leftAvisos.style.gap = '6px';
-    leftAvisos.style.color = 'var(--text-secondary)';
-    const dotAvisos = document.createElement('span');
-    dotAvisos.className = 'status-dot warn';
-    dotAvisos.style.width = '6px';
-    dotAvisos.style.height = '6px';
-    const txtAvisos = document.createElement('span');
-    txtAvisos.textContent = 'AVISOS';
-    leftAvisos.appendChild(dotAvisos);
-    leftAvisos.appendChild(txtAvisos);
-    const countAvisos = document.createElement('span');
-    countAvisos.className = 'tabular-nums';
-    countAvisos.style.fontWeight = '500';
-    countAvisos.textContent = sInfo.avisos || 0;
-    rowAvisos.appendChild(leftAvisos);
-    rowAvisos.appendChild(countAvisos);
-
-    // Linha erros
-    const rowErros = document.createElement('div');
-    rowErros.className = 'supabase-counter-row';
-    const leftErros = document.createElement('span');
-    leftErros.style.display = 'flex';
-    leftErros.style.alignItems = 'center';
-    leftErros.style.gap = '6px';
-    leftErros.style.color = 'var(--text-secondary)';
-    const dotErros = document.createElement('span');
-    dotErros.className = 'status-dot error';
-    dotErros.style.width = '6px';
-    dotErros.style.height = '6px';
-    const txtErros = document.createElement('span');
-    txtErros.textContent = 'ERROS';
-    leftErros.appendChild(dotErros);
-    leftErros.appendChild(txtErros);
-    const countErros = document.createElement('span');
-    countErros.className = 'tabular-nums';
-    countErros.style.fontWeight = '500';
-    countErros.textContent = sInfo.erros || 0;
-    rowErros.appendChild(leftErros);
-    rowErros.appendChild(countErros);
-
-    counters.appendChild(rowAvisos);
-    counters.appendChild(rowErros);
-    tile.appendChild(counters);
-
-    const subLabel = document.createElement('div');
-    subLabel.style.fontSize = '9px';
-    subLabel.style.color = 'var(--text-muted)';
-    subLabel.style.letterSpacing = '0.08em';
-    subLabel.style.textTransform = 'uppercase';
-    subLabel.style.marginBottom = '4px';
-    subLabel.textContent = 'ÚLTIMOS 60 MINUTOS';
-    tile.appendChild(subLabel);
-
-    if (sInfo.serie && sInfo.serie.length > 0) {
-      const chart = document.createElement('div');
-      chart.className = 'supabase-mini-chart';
-      sInfo.serie.forEach(val => {
-        const bar = document.createElement('div');
-        bar.className = 'supabase-mini-bar';
-        bar.style.height = `${Math.max(4, Math.min(22, val * 8))}px`;
-        if (val === 0) {
-          bar.style.backgroundColor = 'var(--track-bar)';
-          bar.style.height = '2px';
-        }
-        chart.appendChild(bar);
-      });
-      tile.appendChild(chart);
-    } else {
-      const placeholder = document.createElement('div');
-      placeholder.className = 'supabase-chart-placeholder';
-      placeholder.textContent = 'Sem dados no período';
-      tile.appendChild(placeholder);
+    let conx = 'n/d conexões';
+    if (Array.isArray(rec.conexoes)) {
+      const ativas = rec.conexoes[0] != null ? rec.conexoes[0] : 'n/d';
+      const total = rec.conexoes[1] != null ? rec.conexoes[1] : 'n/d';
+      if (ativas !== 'n/d' || total !== 'n/d') {
+        conx = `${ativas}/${total} conexões`;
+      }
     }
 
-    servicesGrid.appendChild(tile);
-  });
+    recLine.textContent = `CPU ${cpu} · DISCO ${disco} · RAM ${ram} · ${conx}`;
+  }
+  container.appendChild(recLine);
 
-  container.appendChild(servicesGrid);
+  // 3. Grade de 5 serviços: Postgres, Edge Functions, Auth, Storage, Realtime
+  if (!data.servicos) {
+    const unavailCard = document.createElement('div');
+    unavailCard.className = 'supabase-unavailable-card';
+    unavailCard.textContent = 'Serviços: indisponível';
+    container.appendChild(unavailCard);
+  } else {
+    const servicesGrid = document.createElement('div');
+    servicesGrid.className = 'supabase-services-grid';
 
-  // 3. Card inferior: Avisos de segurança
+    const servicosChaves = [
+      { key: 'postgres', label: 'POSTGRES' },
+      { key: 'edge_functions', label: 'EDGE FUNCTIONS' },
+      { key: 'auth', label: 'AUTH' },
+      { key: 'storage', label: 'STORAGE' },
+      { key: 'realtime', label: 'REALTIME' }
+    ];
+
+    servicosChaves.forEach(sc => {
+      const sInfo = data.servicos[sc.key];
+      const tile = document.createElement('div');
+      tile.className = 'supabase-service-tile';
+
+      const sTitle = document.createElement('div');
+      sTitle.className = 'supabase-service-title';
+      sTitle.textContent = sc.label;
+      tile.appendChild(sTitle);
+
+      if (!sInfo) {
+        tile.classList.add('is-unavailable');
+        const unavailMsg = document.createElement('div');
+        unavailMsg.className = 'supabase-service-unavailable';
+        unavailMsg.textContent = 'indisponível';
+        tile.appendChild(unavailMsg);
+        servicesGrid.appendChild(tile);
+        return;
+      }
+
+      const counters = document.createElement('div');
+      counters.className = 'supabase-counters';
+
+      // Linha avisos
+      const rowAvisos = document.createElement('div');
+      rowAvisos.className = 'supabase-counter-row';
+      const leftAvisos = document.createElement('span');
+      leftAvisos.style.display = 'flex';
+      leftAvisos.style.alignItems = 'center';
+      leftAvisos.style.gap = '6px';
+      leftAvisos.style.color = 'var(--text-secondary)';
+      const dotAvisos = document.createElement('span');
+      dotAvisos.className = 'status-dot warn';
+      dotAvisos.style.width = '6px';
+      dotAvisos.style.height = '6px';
+      const txtAvisos = document.createElement('span');
+      txtAvisos.textContent = 'AVISOS';
+      leftAvisos.appendChild(dotAvisos);
+      leftAvisos.appendChild(txtAvisos);
+      const countAvisos = document.createElement('span');
+      countAvisos.className = 'tabular-nums';
+      countAvisos.style.fontWeight = '500';
+      countAvisos.textContent = sInfo.avisos != null ? sInfo.avisos : 'n/d';
+      rowAvisos.appendChild(leftAvisos);
+      rowAvisos.appendChild(countAvisos);
+
+      // Linha erros
+      const rowErros = document.createElement('div');
+      rowErros.className = 'supabase-counter-row';
+      const leftErros = document.createElement('span');
+      leftErros.style.display = 'flex';
+      leftErros.style.alignItems = 'center';
+      leftErros.style.gap = '6px';
+      leftErros.style.color = 'var(--text-secondary)';
+      const dotErros = document.createElement('span');
+      dotErros.className = 'status-dot error';
+      dotErros.style.width = '6px';
+      dotErros.style.height = '6px';
+      const txtErros = document.createElement('span');
+      txtErros.textContent = 'ERROS';
+      leftErros.appendChild(dotErros);
+      leftErros.appendChild(txtErros);
+      const countErros = document.createElement('span');
+      countErros.className = 'tabular-nums';
+      countErros.style.fontWeight = '500';
+      countErros.textContent = sInfo.erros != null ? sInfo.erros : 'n/d';
+      rowErros.appendChild(leftErros);
+      rowErros.appendChild(countErros);
+
+      counters.appendChild(rowAvisos);
+      counters.appendChild(rowErros);
+      tile.appendChild(counters);
+
+      const subLabel = document.createElement('div');
+      subLabel.style.fontSize = '9px';
+      subLabel.style.color = 'var(--text-muted)';
+      subLabel.style.letterSpacing = '0.08em';
+      subLabel.style.textTransform = 'uppercase';
+      subLabel.style.marginBottom = '4px';
+      subLabel.textContent = 'ÚLTIMOS 60 MINUTOS';
+      tile.appendChild(subLabel);
+
+      if (Array.isArray(sInfo.serie) && sInfo.serie.length > 0) {
+        const chart = document.createElement('div');
+        chart.className = 'supabase-mini-chart';
+        sInfo.serie.forEach(val => {
+          const bar = document.createElement('div');
+          bar.className = 'supabase-mini-bar';
+          bar.style.height = `${Math.max(4, Math.min(22, (val || 0) * 8))}px`;
+          if (!val) {
+            bar.style.backgroundColor = 'var(--track-bar)';
+            bar.style.height = '2px';
+          }
+          chart.appendChild(bar);
+        });
+        tile.appendChild(chart);
+      } else {
+        const placeholder = document.createElement('div');
+        placeholder.className = 'supabase-chart-placeholder';
+        placeholder.textContent = 'Sem dados no período';
+        tile.appendChild(placeholder);
+      }
+
+      servicesGrid.appendChild(tile);
+    });
+
+    container.appendChild(servicesGrid);
+  }
+
+  // 4. Card inferior: Avisos de segurança
   const secCard = document.createElement('div');
   secCard.className = 'supabase-security-card';
 
-  const avisosSeg = data.avisos_seguranca || [{ mensagem: 'Proteção contra senhas vazadas desativada' }];
-  const priMsg = avisosSeg[0] ? avisosSeg[0].mensagem : 'Nenhum aviso de segurança';
+  if (!data.avisos_seguranca) {
+    secCard.classList.add('is-unavailable');
+    const secTextWrap = document.createElement('div');
+    secTextWrap.className = 'supabase-security-text';
 
-  const secTextWrap = document.createElement('div');
-  secTextWrap.className = 'supabase-security-text';
+    const secLabel = document.createElement('span');
+    secLabel.style.fontSize = '11px';
+    secLabel.style.letterSpacing = '0.1em';
+    secLabel.style.color = 'var(--text-secondary)';
+    secLabel.style.textTransform = 'uppercase';
+    secLabel.textContent = 'AVISOS DE SEGURANÇA';
 
-  const secDot = document.createElement('span');
-  secDot.className = `status-dot ${data.status === 'aviso' ? 'warn' : ''}`;
+    const secSep = document.createElement('span');
+    secSep.style.color = 'var(--text-secondary)';
+    secSep.textContent = '·';
 
-  const secLabel = document.createElement('span');
-  secLabel.style.fontSize = '11px';
-  secLabel.style.letterSpacing = '0.1em';
-  secLabel.style.color = 'var(--text-secondary)';
-  secLabel.style.textTransform = 'uppercase';
-  secLabel.textContent = `AVISOS DE SEGURANÇA · ${avisosSeg.length}`;
+    const secMsg = document.createElement('span');
+    secMsg.style.fontSize = '13px';
+    secMsg.style.color = 'var(--text-muted)';
+    secMsg.textContent = 'indisponível';
 
-  const secSep = document.createElement('span');
-  secSep.style.color = 'var(--text-secondary)';
-  secSep.textContent = '·';
+    secTextWrap.appendChild(secLabel);
+    secTextWrap.appendChild(secSep);
+    secTextWrap.appendChild(secMsg);
+    secCard.appendChild(secTextWrap);
+  } else {
+    const avisosSeg = Array.isArray(data.avisos_seguranca) ? data.avisos_seguranca : [];
+    const priMsg = avisosSeg[0] && avisosSeg[0].mensagem ? avisosSeg[0].mensagem : 'Nenhum aviso de segurança';
 
-  const secMsg = document.createElement('span');
-  secMsg.style.fontSize = '13px';
-  secMsg.style.color = 'var(--text-primary)';
-  secMsg.textContent = priMsg;
+    const secTextWrap = document.createElement('div');
+    secTextWrap.className = 'supabase-security-text';
 
-  secTextWrap.appendChild(secDot);
-  secTextWrap.appendChild(secLabel);
-  secTextWrap.appendChild(secSep);
-  secTextWrap.appendChild(secMsg);
+    const secDot = document.createElement('span');
+    secDot.className = `status-dot ${avisosSeg.length > 0 && data.status === 'aviso' ? 'warn' : ''}`;
 
-  const secChip = document.createElement('div');
-  secChip.className = 'supabase-chip';
-  secChip.textContent = 'Últimos 60 minutos ▾';
+    const secLabel = document.createElement('span');
+    secLabel.style.fontSize = '11px';
+    secLabel.style.letterSpacing = '0.1em';
+    secLabel.style.color = 'var(--text-secondary)';
+    secLabel.style.textTransform = 'uppercase';
+    secLabel.textContent = `AVISOS DE SEGURANÇA · ${avisosSeg.length}`;
 
-  secCard.appendChild(secTextWrap);
-  secCard.appendChild(secChip);
+    const secSep = document.createElement('span');
+    secSep.style.color = 'var(--text-secondary)';
+    secSep.textContent = '·';
+
+    const secMsg = document.createElement('span');
+    secMsg.style.fontSize = '13px';
+    secMsg.style.color = 'var(--text-primary)';
+    secMsg.textContent = priMsg;
+
+    secTextWrap.appendChild(secDot);
+    secTextWrap.appendChild(secLabel);
+    secTextWrap.appendChild(secSep);
+    secTextWrap.appendChild(secMsg);
+
+    const secChip = document.createElement('div');
+    secChip.className = 'supabase-chip';
+    secChip.textContent = 'Últimos 60 minutos ▾';
+
+    secCard.appendChild(secTextWrap);
+    secCard.appendChild(secChip);
+  }
+
   container.appendChild(secCard);
 }
 
 export async function abrirGlanceSupabase() {
   try {
-    let currentData = await buscarDetalheServico('supabase');
+    let currentData;
+    try {
+      currentData = await buscarDetalheServico('supabase');
+    } catch (_) {
+      currentData = {
+        estado: 'erro',
+        mensagem: 'Falha ao consultar o serviço.',
+        status: 'erro'
+      };
+    }
+
+    if (!currentData || typeof currentData !== 'object') {
+      currentData = {
+        estado: 'erro',
+        mensagem: 'Falha ao consultar o serviço.',
+        status: 'erro'
+      };
+    }
 
     const wrap = document.createElement('div');
     wrap.className = 'glance-supabase-wrap';
 
-    const projetosDisponiveis = currentData.projetos_disponiveis || [];
+    const projetosDisponiveis = Array.isArray(currentData.projetos_disponiveis)
+      ? currentData.projetos_disponiveis
+      : [];
     let currentRef = currentData.projeto_ref || (projetosDisponiveis[0] ? projetosDisponiveis[0].ref : null);
 
-    // Se houver mais de um projeto, cria a barra de abas (chips)
+    let tabsBar = null;
     if (projetosDisponiveis.length > 1) {
-      const tabsBar = document.createElement('div');
+      tabsBar = document.createElement('div');
       tabsBar.className = 'supabase-tabs-bar';
 
       projetosDisponiveis.forEach(p => {
@@ -293,19 +399,25 @@ export async function abrirGlanceSupabase() {
 
           try {
             currentData = await buscarDetalheServico('supabase', { projeto: p.ref });
-            renderSupabaseBody(bodyWrap, currentData);
+          } catch (_) {
+            currentData = {
+              estado: 'erro',
+              mensagem: 'Falha ao consultar o serviço.',
+              status: 'erro'
+            };
+          }
 
-            const subTitleEl = document.querySelector('.glance-subtitle');
-            if (subTitleEl) {
-              subTitleEl.textContent = currentData.projeto || p.nome;
-            }
+          renderSupabaseBody(bodyWrap, currentData);
 
-            const headerDot = document.querySelector('.glance-title .status-dot');
-            if (headerDot) {
-              headerDot.className = 'status-dot' + (currentData.status === 'aviso' ? ' warn' : (currentData.status === 'erro' ? ' error' : ''));
-            }
-          } catch (e) {
-            console.error('Erro ao trocar de projeto no Supabase:', e);
+          const subTitleEl = document.querySelector('.glance-subtitle');
+          if (subTitleEl) {
+            subTitleEl.textContent = (currentData && currentData.projeto) || p.nome;
+          }
+
+          const headerDot = document.querySelector('.glance-title .status-dot');
+          if (headerDot) {
+            const st = currentData && (currentData.status || (currentData.estado === 'erro' ? 'erro' : 'ok'));
+            headerDot.className = 'status-dot' + (st === 'aviso' ? ' warn' : (st === 'erro' ? ' error' : ''));
           }
         });
 
@@ -320,11 +432,13 @@ export async function abrirGlanceSupabase() {
     renderSupabaseBody(bodyWrap, currentData);
     wrap.appendChild(bodyWrap);
 
+    const initialStatus = currentData.status || (currentData.estado === 'erro' ? 'erro' : 'ok');
+
     abrirGlance({
       titulo: 'SUPABASE',
-      subtitulo: currentData.projeto || 'projeto-principal',
+      subtitulo: currentData.projeto || 'Supabase',
       iconeSvg: createSupabaseIcon(),
-      status: currentData.status || 'ok',
+      status: initialStatus,
       conteudoEl: wrap
     });
   } catch (err) {

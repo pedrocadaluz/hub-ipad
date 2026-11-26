@@ -110,3 +110,19 @@ Em 26/11/2026, foram aplicadas as correções de front-end apontadas pela revis�
 7. **Ajustes de UI / Feedback do Pedro:**
    - Cartão `FOCO DA SEMANA`: anel de foco padrão do navegador removido com `outline: none`, adicionado feedback sutil de toque ao pressionar, e harmonizada a hierarquia visual com título no topo, semana abaixo do título e seta no canto alinhada verticalmente.
    - Proporção da faixa do meio: grade de `.row-middle` ajustada de `3fr 1fr` para `1.35fr 1fr`, tornando o bloco de cotas mais compacto e o foco mais equilibrado, eliminando espaços vazios.
+
+---
+
+## 6. Correções de Integração Real 3 - Supabase Resiliente
+
+Em 26/11/2026, foram aplicadas as correções da seção PRISMA do brief de integração real 3:
+
+1. **Tolerância a `null` em qualquer seção e métricas:**
+   - No glance do Supabase (`glance-supabase.js`), métricas numéricas ausentes em recursos (CPU, RAM, disco e conexões) e nos tiles de status exibem discretamente `n/d`.
+   - Quando uma seção inteira vier `null` (como `recursos: null`, `servicos: null`, um serviço específico `edge_functions: null` ou `avisos_seguranca: null`), o cartão é renderizado com indicação discreta de `indisponível`, mantendo a integridade visual sem quebras ou telas em branco.
+2. **Tratamento de `estado: "erro"` com mensagem curta:**
+   - Quando a API devolver `estado: "erro"` com `mensagem`, o glance é aberto exibindo a mensagem curta de forma amigável e limpa (`supabase-error-card`), sem expor detalhes técnicos ou pilha de execução.
+   - `api.js` foi aprimorado para capturar erros estruturados da API mesmo em respostas com código HTTP de erro.
+3. **Caso parcial e testes em demo:**
+   - O arquivo `web/demo/supabase.json` foi atualizado com o projeto `projeto-dev` contendo dados parciais (`avisos_seguranca: null`, `edge_functions: null` e métricas nulas em recursos).
+   - Testes automatizados com Selenium headless validaram a alternância de projetos, o caso parcial, a mensagem de erro estruturada e o caso com todas as seções nulas, com screenshots anexadas em `docs/screenshots/`.
