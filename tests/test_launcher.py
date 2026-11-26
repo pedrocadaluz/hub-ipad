@@ -1,4 +1,5 @@
 from pathlib import Path
+import subprocess
 from types import SimpleNamespace
 
 from hub import launcher
@@ -12,7 +13,12 @@ def test_main_preserva_integracoes_ao_escolher_porta(monkeypatch, tmp_path):
     monkeypatch.setattr(launcher.config_module, 'load', lambda: config)
     monkeypatch.setattr(launcher, 'descobrir_ip_privado', lambda: '127.0.0.1')
     monkeypatch.setattr(launcher, 'porta_livre', lambda *args: 8790)
-    monkeypatch.setattr(launcher, 'rede_publica_windows', lambda: False)
+    executar_original = subprocess.run
+    def impedir_consulta_perfil(comando, *args, **kwargs):
+        if any('Get-NetConnectionProfile' in str(item) for item in comando):
+            raise AssertionError('não deve consultar o perfil de rede')
+        return executar_original(comando, *args, **kwargs)
+    monkeypatch.setattr(subprocess, 'run', impedir_consulta_perfil)
     monkeypatch.setattr(launcher, 'Store', lambda: object())
     monkeypatch.setattr(launcher, 'criar', lambda cfg, *args, **kwargs: captured.setdefault('config', cfg))
     monkeypatch.setattr(launcher, 'abrir_janela', lambda *args, **kwargs: None)
@@ -28,7 +34,6 @@ def test_main_reutiliza_token_persistido_e_entrega_store_ao_servidor(monkeypatch
     monkeypatch.setattr(launcher.config_module, 'load', lambda: config)
     monkeypatch.setattr(launcher, 'descobrir_ip_privado', lambda: '127.0.0.1')
     monkeypatch.setattr(launcher, 'porta_livre', lambda *args: 8790)
-    monkeypatch.setattr(launcher, 'rede_publica_windows', lambda: False)
     monkeypatch.setattr(launcher, 'Store', lambda: object())
     monkeypatch.setattr(launcher, 'criar', lambda cfg, *args, **kwargs: captured.update(config=cfg, kwargs=kwargs))
     monkeypatch.setattr(launcher, 'abrir_janela', lambda *args, **kwargs: captured.update(window=args, window_kwargs=kwargs))

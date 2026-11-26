@@ -5,7 +5,7 @@ Painel local de monitoramento para abrir no Safari do iPad. O servidor Python co
 ## Requisitos
 
 - Windows com Python 3.9 ou superior. Python 3.13 foi usado no desenvolvimento.
-- Rede privada compartilhada pelo computador e iPad.
+- Rede local compartilhada pelo computador e iPad.
 - Para as integrações, tokens pessoais com permissões apenas de leitura.
 
 ## Instalar e iniciar
@@ -19,7 +19,7 @@ python -m hub.launcher
 
 Também é possível iniciar pelo `ligar-hub.bat`. Uma janela mostra o QR code e o endereço local. Escaneie o QR com a câmera do iPad e abra no Safari. Fechar a janela ou usar **Desligar** encerra o servidor. Sem atividade do iPad por 30 minutos, o launcher encerra sozinho. Se a porta padrão estiver ocupada, escolhe outra porta livre.
 
-O servidor recusa endereços IP públicos. Use uma rede marcada como privada no Windows. Em rede pública, o launcher avisa e sugere usar o hotspot do celular. Se o Firewall do Windows perguntar, permita acesso somente em redes privadas.
+O launcher inicia sem consultar a classificação de rede do Windows nem exibir avisos sobre ela. O acesso pelo iPad depende de o computador ter um endereço IP local e de a rede permitir comunicação entre os dispositivos. Se o Firewall do Windows perguntar, permita o acesso conforme a política da rede usada.
 
 ## Modo de demonstração
 
@@ -95,4 +95,4 @@ As respostas de serviços nos testes são fixtures inventadas. Os testes não fa
 
 ## Sessão do QR e rede local
 
-O token permanece na URL do QR para permitir abrir o Hub pela Tela de Início do iPad. O risco aceito é que ele fique visível no QR e no histórico do navegador do iPad do dono; use o Hub somente em rede privada. Gerar um novo QR invalida o token anterior e todas as sessões ativas. Cada sessão expira em 30 dias e o servidor mantém no máximo 50 sessões simultâneas.
+O token permanece na URL do QR para permitir abrir o Hub pela Tela de Início do iPad. O risco aceito é que ele fique visível no QR e no histórico do navegador do iPad do dono; use o Hub em uma rede que permita comunicação local entre o computador e o iPad. Gerar um novo QR invalida o token anterior e todas as sessões ativas. Cada sessão expira em 30 dias e o servidor mantém no máximo 50 sessões simultâneas.

@@ -3,11 +3,9 @@ import argparse
 import base64
 import io
 import socket
-import subprocess
 import threading
 import time
 import tkinter as tk
-from tkinter import messagebox
 
 from . import config as config_module
 from .adapters.pc import PCAdapter
@@ -79,17 +77,6 @@ def habilitar_diagnostico(adapters, data_dir, integracoes):
     for adapter in adapters:
         if hasattr(adapter, 'habilitar_diagnostico'):
             adapter.habilitar_diagnostico(data_dir / 'diagnostico.log')
-
-
-def rede_publica_windows():
-    try:
-        result = subprocess.run(
-            ['powershell', '-NoProfile', '-Command', "(Get-NetConnectionProfile | Where-Object {$_.IPv4Connectivity -ne 'Disconnected'} | Select-Object -First 1 -ExpandProperty NetworkCategory)"],
-            capture_output=True, text=True, timeout=3, check=False,
-        )
-        return result.stdout.strip().lower() == 'public'
-    except (OSError, subprocess.SubprocessError):
-        return False
 
 
 def abrir_janela(server, ip, token, iniciar_coletor=None, demo=False):
@@ -170,13 +157,9 @@ def main(argv=None):
     token = qr_token_store.obter(cfg.token)
     ip = descobrir_ip_privado()
     if not ip:
-        raise SystemExit('Nenhum IP privado encontrado. Conecte-se a uma rede local ou use o hotspot do celular.')
+        raise SystemExit('Nenhum IP local encontrado. Conecte o computador a uma rede local.')
     port = porta_livre(cfg.port, cfg.host)
     cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, token, cfg.senha, integracoes=cfg.integracoes)
-    if rede_publica_windows():
-        root = tk.Tk(); root.withdraw()
-        messagebox.showwarning('Rede pública', 'A rede atual está marcada como pública. O Hub só funciona na rede local. Considere usar o hotspot do celular.')
-        root.destroy()
     store = Store()
     secrets = cfg.integracoes
     adapters = [PCAdapter(), ClaudeQuotaAdapter(), CodexQuotaAdapter(), AntigravityQuotaAdapter(), FocoAdapter(path=secrets.get('HUB_FOCO_ARQUIVO')),
