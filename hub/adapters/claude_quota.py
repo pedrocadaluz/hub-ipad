@@ -36,4 +36,7 @@ class ClaudeQuotaAdapter(Adapter):
     def coletar(self):
         data = self._ler()
         if data['estado'] != 'ok': return {'estado': data['estado'], 'provedores': []}
-        return {'estado': 'ok', 'provedores': [{'id': 'claude', 'nome': 'Claude Code', 'plano': None, **item, 'estado': 'ok'} for item in data['limites']]}
+        return {'estado': 'ok', 'provedores': [
+            {'id': 'claude', 'nome': 'Claude Code', 'plano': None, 'rotulo': item.get('rotulo') or item.get('nome'), 'pct': item.get('pct'), 'estado': 'ok'}
+            for item in data['limites']
+        ]}

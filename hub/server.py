@@ -132,7 +132,7 @@ def criar(config, store, demo=False, collector=None):
             from datetime import datetime, timezone
             pc = self._block('pc')
             providers = []
-            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Janela de 5 h'), ('codex_quota', 'codex', 'Codex', 'Janela de sess?o'), ('agy_quota', 'antigravity', 'Antigravity', 'Janela de sess?o')]
+            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Janela de 5 h'), ('codex_quota', 'codex', 'Codex', 'Janela de sessão'), ('agy_quota', 'antigravity', 'Antigravity', 'Janela de sessão')]
             for key, pid, name, label in provider_map:
                 block = self._block(key)
                 value = block['valor']
@@ -179,7 +179,7 @@ def criar(config, store, demo=False, collector=None):
                         if 'log_build' in value: value['log_build'] = None
                         if 'logs_privados' in value: value['logs_privados'] = True
                     return value
-                except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o servi?o.'}
+                except Exception: return {'estado': 'erro', 'mensagem': 'Falha ao consultar o serviço.'}
             return {}
 
         def _static(self, url_path):

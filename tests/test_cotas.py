@@ -3,6 +3,7 @@ from datetime import datetime, timedelta, timezone
 
 from hub.adapters.claude_quota import ClaudeQuotaAdapter
 from hub.adapters.codex_quota import extrair_limites
+from hub.adapters.codex_quota import CodexQuotaAdapter
 from hub.adapters.agy_quota import AntigravityQuotaAdapter
 from hub.adapters.foco import FocoAdapter
 from hub.statusline.hub_statusline import processar
@@ -29,6 +30,20 @@ def test_statusline_persiste_somente_percentuais_e_repasses_saida(tmp_path):
 def test_codex_extrai_limites_de_fixture():
     fixture = {'type': 'event_msg', 'payload': {'type': 'token_count', 'info': {'rate_limits': {'primary': {'used_percent': 35, 'resets_at': 2000000000}, 'secondary': {'used_percent': 12, 'resets_at': 2000000100}}}}}
     assert extrair_limites(json.dumps(fixture))['sessao']['pct'] == 35
+
+
+def test_adaptadores_de_cota_expoem_provedor_padronizado(tmp_path):
+    sessions = tmp_path / 'codex'
+    sessions.mkdir()
+    (sessions / 'session.jsonl').write_text(json.dumps({'payload': {'info': {'rate_limits': {'primary': {'used_percent': 35}}}}}) + '\n')
+    codex = CodexQuotaAdapter(root=sessions).coletar()['provedores'][0]
+    assert {'id', 'nome', 'plano', 'rotulo', 'pct', 'estado'} <= codex.keys()
+    claude_path = tmp_path / 'claude.json'
+    claude_path.write_text(json.dumps({'atualizado_em': datetime.now(timezone.utc).isoformat(), 'limites': [{'nome': 'Sessão', 'pct': 62}]}), encoding='utf-8')
+    claude = ClaudeQuotaAdapter(path=claude_path).coletar()['provedores'][0]
+    assert claude['nome'] == 'Claude Code'
+    assert claude['rotulo'] == 'Sessão'
+    assert {'id', 'nome', 'plano', 'rotulo', 'pct', 'estado'} <= claude.keys()
 
 
 def test_antigravity_sem_fonte_publica_devolve_sem_dados():
