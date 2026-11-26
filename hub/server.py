@@ -96,7 +96,7 @@ def criar(config, store, demo=False, collector=None):
             if not self._autorizado():
                 return
             if parsed.path == '/api/estado' and self.command == 'GET':
-                data = demo_data.demo_estado() if demo else self._estado_atual()
+                data = demo_data.demo_estado(privacy['foco']) if demo else self._estado_atual()
                 self._send(200, data)
             elif parsed.path.startswith('/api/detalhe/cota/'):
                 key = parsed.path.rsplit('/', 1)[-1]

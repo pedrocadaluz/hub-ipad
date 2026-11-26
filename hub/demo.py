@@ -1,7 +1,7 @@
 ﻿from datetime import datetime, timedelta, timezone
 
 
-def demo_estado():
+def demo_estado(foco_revelado=False):
     now = datetime.now(timezone.utc).isoformat()
     return {
         'gerado_em': now,
@@ -18,10 +18,12 @@ def demo_estado():
                 {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Janela de sessão', 'pct': 12, 'estado': 'ok'},
             ], 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'},
         }},
-        'foco': {'estado': 'oculto', 'atualizado_em': now, 'valor': {'itens': []}},
-        'servicos': {'estado': 'sem_dados', 'atualizado_em': now, 'valor': [
-            {'id': sid, 'nome': name, 'status': 'sem_dados', 'resumo': 'SEM DADOS'}
-            for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]
+        'foco': {'estado': 'ok' if foco_revelado else 'oculto', 'atualizado_em': now, 'valor': {'itens': ['Revisar métricas do projeto', 'Preparar reunião de produto']} if foco_revelado else {'itens': []}},
+        'servicos': {'estado': 'ok', 'atualizado_em': now, 'valor': [
+            {'id': 'github', 'nome': 'GitHub', 'status': 'ok', 'resumo': '2 PRs abertos; CI verde'},
+            {'id': 'render', 'nome': 'Render', 'status': 'ok', 'resumo': '3 serviços ativos'},
+            {'id': 'vercel', 'nome': 'Vercel', 'status': 'ok', 'resumo': 'Deploy concluído'},
+            {'id': 'supabase', 'nome': 'Supabase', 'status': 'aviso', 'resumo': '1 aviso de segurança'},
         ]},
     }
 
@@ -41,8 +43,8 @@ def demo_detalhe_servico(id):
     if id == 'github':
         return {'repos': [{'nome': 'loop-core', 'branch': 'main', 'ultimo_push_em': datetime.now(timezone.utc).isoformat(), 'prs_abertos': 2, 'ci': 'verde'}], 'prs': [{'titulo': 'Atualização de dependências', 'repo': 'loop-core', 'aberto_em': datetime.now(timezone.utc).isoformat(), 'ci': 'verde'}]}
     if id == 'render':
-        return {'servicos': [{'nome': 'loop-api', 'estado': 'sem_dados', 'ultimo_deploy_em': None}], 'deploys': [], 'logs': None, 'logs_privados': True}
+        return {'servicos': [{'nome': 'loop-api', 'estado': 'live', 'ultimo_deploy_em': datetime.now(timezone.utc).isoformat()}], 'deploys': [{'servico': 'loop-api', 'estado': 'succeeded', 'em': datetime.now(timezone.utc).isoformat()}], 'logs': ['Aplicação iniciada', 'Health check concluído'], 'logs_privados': False}
     if id == 'vercel':
-        return {'deploys': [], 'log_build': None, 'logs_privados': True}
+        return {'deploys': [{'projeto': 'loop-web', 'estado': 'Ready', 'em': datetime.now(timezone.utc).isoformat()}], 'log_build': ['Build concluído', 'Deploy publicado'], 'logs_privados': False}
     if id == 'supabase':
         return {'projeto': 'Projeto de demonstração', 'status': 'saudavel', 'compute': 'Micro', 'ultima_migration': None, 'ultimo_backup': None, 'recursos': {'cpu_pct': 12, 'disco_pct': 18, 'ram_pct': 23, 'conexoes': [6, 60]}, 'servicos': {name: {'avisos': 0, 'erros': 0, 'serie': []} for name in ['postgres', 'edge_functions', 'auth', 'storage', 'realtime']}, 'avisos_seguranca': []}

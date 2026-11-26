@@ -122,6 +122,29 @@ def test_todos_os_detalhes_demo_cobrem_o_contrato(tmp_path):
             status, _, body = request(server, f'/api/detalhe/servico/{service}', session)
             assert status == 200
             assert keys <= json.loads(body).keys()
+        estado = json.loads(request(server, '/api/estado', session)[2])
+        assert all(item['status'] != 'sem_dados' for item in estado['servicos']['valor'])
+        render = json.loads(request(server, '/api/detalhe/servico/render', session)[2])
+        assert render['deploys']
+        assert render['servicos'][0]['estado'] != 'sem_dados'
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_demo_revela_foco_e_logs_apenas_com_privacidade_habilitada(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        session = cookie.split(';')[0]
+        assert json.loads(request(server, '/api/estado', session)[2])['foco']['estado'] == 'oculto'
+        request(server, '/api/privacidade', session, 'PUT', {'foco': True, 'logs': True})
+        estado = json.loads(request(server, '/api/estado', session)[2])
+        render = json.loads(request(server, '/api/detalhe/servico/render', session)[2])
+        assert estado['foco']['estado'] == 'ok'
+        assert estado['foco']['valor']['itens']
+        assert render['logs']
+        assert render['logs_privados'] is False
     finally:
         server.shutdown()
         server.server_close()
