@@ -1,0 +1,72 @@
+from datetime import datetime, timezone
+from threading import Event, Thread
+import time
+
+from .state import Bloco, Store
+
+
+def _agora() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Collector:
+    def __init__(self, adapters, store: Store):
+        self.adapters = list(adapters)
+        self.store = store
+        self._stop = Event()
+        self._client = Event()
+        self._threads: list[Thread] = []
+        self._started = False
+
+    def definir_cliente_conectado(self, conectado: bool) -> None:
+        if conectado:
+            self._client.set()
+        else:
+            self._client.clear()
+
+    def iniciar(self) -> None:
+        if self._started:
+            return
+        self._started = True
+        for adapter in self.adapters:
+            thread = Thread(target=self._loop, args=(adapter,), name=f'hub-{adapter.id}', daemon=True)
+            self._threads.append(thread)
+            thread.start()
+
+    def parar(self, timeout: float = 2) -> None:
+        self._stop.set()
+        for thread in self._threads:
+            thread.join(timeout)
+
+    def _loop(self, adapter) -> None:
+        falhas = 0
+        while not self._stop.is_set():
+            if getattr(adapter, 'remoto', False) and not self._client.is_set():
+                self._stop.wait(0.25)
+                continue
+            inicio = time.monotonic()
+            result: list = []
+            done = Event()
+
+            def run():
+                try:
+                    result.append((True, adapter.coletar()))
+                except Exception:
+                    result.append((False, None))
+                finally:
+                    done.set()
+
+            Thread(target=run, name=f'hub-call-{adapter.id}', daemon=True).start()
+            if not done.wait(adapter.timeout_s):
+                self.store.set(adapter.id, Bloco('erro', _agora(), {'mensagem': 'Tempo limite excedido'}))
+                falhas += 1
+            elif not result[0][0]:
+                self.store.set(adapter.id, Bloco('erro', _agora(), {'mensagem': 'Falha na coleta'}))
+                falhas += 1
+            else:
+                value = result[0][1]
+                state = value.get('estado', 'ok') if isinstance(value, dict) else 'ok'
+                self.store.set(adapter.id, Bloco(state, _agora(), value))
+                falhas = 0
+            intervalo = adapter.intervalo_s * (min(8, 2 ** (falhas - 1)) if falhas else 1)
+            self._stop.wait(max(0, intervalo - (time.monotonic() - inicio)))

@@ -1,0 +1,43 @@
+﻿import json
+from datetime import datetime, timedelta, timezone
+
+from hub.adapters.claude_quota import ClaudeQuotaAdapter
+from hub.adapters.codex_quota import extrair_limites
+from hub.adapters.agy_quota import AntigravityQuotaAdapter
+from hub.adapters.foco import FocoAdapter
+from hub.statusline.hub_statusline import processar
+
+
+def test_claude_statusline_stale_e_sem_dados(tmp_path):
+    path = tmp_path / 'rates.json'
+    adapter = ClaudeQuotaAdapter(path=path)
+    assert adapter.coletar()['estado'] == 'sem_dados'
+    path.write_text(json.dumps({'atualizado_em': (datetime.now(timezone.utc) - timedelta(minutes=16)).isoformat(), 'limites': []}))
+    assert adapter.coletar()['estado'] == 'velho'
+
+
+def test_statusline_persiste_somente_percentuais_e_repasses_saida(tmp_path):
+    path = tmp_path / 'rates.json'
+    raw = {'rate_limits': {'five_hour': {'used_percentage': 23.5, 'resets_at': 2000000000}, 'seven_day': {'used_percentage': 41, 'resets_at': 2000000100}}, 'workspace': {'current_dir': 'privado'}, 'prompt': 'privado'}
+    output = processar(json.dumps(raw), path, anterior='linha anterior')
+    saved = json.loads(path.read_text())
+    assert output == 'linha anterior'
+    assert saved['limites'][0]['pct'] == 23.5
+    assert 'workspace' not in path.read_text() and 'prompt' not in path.read_text()
+
+
+def test_codex_extrai_limites_de_fixture():
+    fixture = {'type': 'event_msg', 'payload': {'type': 'token_count', 'info': {'rate_limits': {'primary': {'used_percent': 35, 'resets_at': 2000000000}, 'secondary': {'used_percent': 12, 'resets_at': 2000000100}}}}}
+    assert extrair_limites(json.dumps(fixture))['sessao']['pct'] == 35
+
+
+def test_antigravity_sem_fonte_publica_devolve_sem_dados():
+    assert AntigravityQuotaAdapter().coletar()['estado'] == 'sem_dados'
+
+
+def test_foco_oculto_ate_privacidade_revelada(tmp_path):
+    path = tmp_path / 'foco.md'
+    path.write_text('- item um\n- item dois\n')
+    adapter = FocoAdapter(path=path)
+    assert adapter.coletar(revelado=False)['estado'] == 'oculto'
+    assert adapter.coletar(revelado=True)['valor']['itens'] == ['item um', 'item dois']
