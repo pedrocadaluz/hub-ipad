@@ -39,10 +39,10 @@ Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços)
   - Internet: taxas de download `↓ 18,4 Mb/s` e upload `↑ 2,1 Mb/s` com barras finas proporcionais e sparkline de atividade.
   - Disco e Bateria: cartão dividido por linha fina; disco com barra e percentual; bateria com ícone de raio (*bolt*) para recarga e percentual grande (suporta valor nulo exibindo "sem bateria").
 - **Faixa do Meio:**
-  - Cotas de IA: linhas de Claude Code, Codex e Antigravity com logos SVG monocromáticos, barras de progresso contínuas na cor do provedor, percentuais e setas `›`. Linha discreta `OUTRAS COTAS`.
-  - Foco da Semana: lista ordenada de 1 a 4 com espaçamento folgado. Rodapé com cadeado, tag `OCULTO POR PADRÃO` e botão de alternância `REVELAR` / `OCULTAR` com efeito de desfoque nos textos sensíveis.
+  - Cotas de IA: linhas de Claude Code, Codex e Antigravity com logos reais recortados com fundo transparente (96x96 e 192x192), barras de progresso contínuas na cor do provedor, percentuais e setas `›`. Linha discreta `OUTRAS COTAS`.
+  - Foco da Semana: lista ordenada de 1 a 4 com espaçamento folgado. Conforme ajuste do Pedro, o foco fica permanentemente visível sem cadeado, sem tag de oculto e sem linha divisória de rodapé.
 - **Faixa de Serviços:**
-  - 4 cartões com proporções idênticas: GitHub, Render, Supabase e Vercel, com logos em SVG, pontos de status e resumo em caixa alta pequena.
+  - 4 cartões com proporções idênticas: GitHub, Render, Supabase e Vercel, com logos reais e SVG, pontos de status e resumo em caixa alta pequena.
 
 ### Modo Edição de Layout (F7)
 - Ao clicar em `EDITAR LAYOUT`, o botão se transforma em `CONCLUIR` e exibe o botão auxiliar `RESTAURAR PADRÃO`.
@@ -50,13 +50,23 @@ Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços)
 - Blocos marcados como ocultos ficam esmaecidos no modo de edição e somem na visualização normal.
 - As preferências são salvas via `PUT /api/layout` e guardadas em `localStorage`.
 
-### Glances Interativos (F5)
+### Glances Interativos (F5 e Ajustes)
 1. **Claude Code (Max):** seções "Limites do plano" e "Fable" com barras segmentadas de 40 divisões arredondadas (2% sessão, 47% semanal, 5% Fable) e prazos de reinício formatados.
 2. **Codex (Plus):** limites com barras segmentadas verdes (0% sessão em 5 horas, 0% semanal em 7 dias).
 3. **Antigravity:** grupos "Modelos Gemini" e "Modelos Claude e GPT" com barras em tom azul-ardósia.
 4. **Outras Cotas:** lista com GPT, Gemini, Fable e Outras com barras e percentuais.
-5. **GitHub:** grade com tabela à esquerda (repositórios, branches em badges, último push, PRs e pontos de status de CI) e card lateral com PRs abertos.
-6. **Render:** lista de serviços no ar à esquerda; atividade recente à direita com timeline de deploys e terminal de logs com máscara de dados sensíveis e botão para revelar.
+5. **GitHub (com seletor de repositórios):**
+   - Modo padrão: tabela com repositórios selecionados, branch, último push, PRs e status de CI, além do card lateral de PRs abertos.
+   - Cabeçalho da tabela com botão `SELECIONAR REPOSITÓRIOS`.
+   - Ao tocar, o cartão da esquerda troca instantaneamente para o seletor:
+     - Campo de busca em tempo real com placeholder `Buscar repositório por nome...`.
+     - Botões rápidos `Selecionar todos` e `Limpar`.
+     - Contador tabular `N de M selecionados`.
+     - Alerta discreto em âmbar ao atingir o limite de 30 repositórios.
+     - Lista com rolagem vertical suave contendo checkboxes grandes (alvo de toque touch-friendly), nome completo, ícone de cadeado e tag `PRIVADO` para repositórios privados, e data relativa do último push.
+     - Botão `Concluir` com fundo contrastante para salvar a escolha via `PUT /api/github/selecao` (com persistência em preferências/localStorage) e atualizar a tabela e a lista de PRs.
+     - Botão `Cancelar` para descartar edições não confirmadas.
+6. **Render:** lista de serviços no ar à esquerda com logo real; atividade recente à direita com timeline de deploys e terminal de logs com máscara de dados sensíveis e botão para revelar.
 7. **Vercel:** histórico de deploys recentes à esquerda com tags de status (`PRONTO`, `CONSTRUINDO`, `ERRO`) e terminal de log de build em fonte mono à direita.
 8. **Supabase:** faixa de 4 tiles de status (saudável, computação NANO, migração truncada, backup em alerta âmbar), linha de métricas de recursos, grade de 5 serviços (Postgres, Edge Functions, Auth, Storage, Realtime) com contadores e mini-gráficos, e card inferior de avisos de segurança.
 

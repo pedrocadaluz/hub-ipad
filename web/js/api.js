@@ -76,7 +76,56 @@ export async function buscarDetalheServico(serviceId) {
   // Fallback demo
   const fallback = await fetch(`./demo/${serviceId}.json`);
   if (!fallback.ok) throw new Error(`Não foi possível carregar serviço ${serviceId}`);
-  return await fallback.json();
+  const demoData = await fallback.json();
+
+  // Em modo demo para GitHub, aplica filtro de seleção salvo se existir
+  if (serviceId === 'github') {
+    try {
+      const selecaoRaw = localStorage.getItem('hub_github_selecao');
+      if (selecaoRaw) {
+        const selecao = JSON.parse(selecaoRaw);
+        if (Array.isArray(selecao) && selecao.length > 0) {
+          const repoSet = new Set(selecao.map(n => n.toLowerCase()));
+          // Filtra repos que batem com a seleção
+          const reposFiltrados = (demoData.repos || []).filter(r => {
+            const nomeCurto = (r.nome.includes('/') ? r.nome.split('/')[1] : r.nome).toLowerCase();
+            return repoSet.has(r.nome.toLowerCase()) || repoSet.has(nomeCurto) || selecao.some(s => s.toLowerCase().endsWith('/' + nomeCurto));
+          });
+
+          // Se algum repositório selecionado não estiver na lista demo padrão, busca de github-repositorios.json
+          try {
+            const allRes = await fetch('./demo/github-repositorios.json');
+            if (allRes.ok) {
+              const allData = await allRes.json();
+              selecao.forEach(selNome => {
+                const jaExiste = reposFiltrados.some(r => r.nome.toLowerCase() === selNome.toLowerCase() || selNome.toLowerCase().endsWith('/' + r.nome.toLowerCase()));
+                if (!jaExiste) {
+                  const achou = (allData.repos || []).find(r => r.nome.toLowerCase() === selNome.toLowerCase());
+                  if (achou) {
+                    reposFiltrados.push({
+                      nome: achou.nome.includes('/') ? achou.nome.split('/')[1] : achou.nome,
+                      branch: 'main',
+                      ultimo_push_em: achou.ultimo_push_em,
+                      prs_abertos: 0,
+                      ci: 'verde'
+                    });
+                  }
+                }
+              });
+            }
+          } catch (_) {}
+
+          demoData.repos = reposFiltrados;
+
+          // Filtra PRs correspondentes
+          const nomesAtivos = new Set(demoData.repos.map(r => r.nome.toLowerCase()));
+          demoData.prs = (demoData.prs || []).filter(p => nomesAtivos.has(p.repo.toLowerCase()));
+        }
+      }
+    } catch (_) {}
+  }
+
+  return demoData;
 }
 
 /**
@@ -144,4 +193,63 @@ export async function salvarPrivacidade(privacidade) {
     if (res.ok) return await res.json();
   } catch (_) {}
   return privacidade;
+}
+
+/**
+ * Busca todos os repositórios do perfil GitHub (/api/github/repositorios)
+ */
+export async function buscarTodosRepositoriosGitHub() {
+  try {
+    const res = await fetch('/api/github/repositorios', { cache: 'no-store' });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (_) {}
+
+  // Fallback demo
+  try {
+    const demoRes = await fetch('./demo/github-repositorios.json');
+    if (demoRes.ok) {
+      const data = await demoRes.json();
+      // Aplica seleção salva localmente se houver
+      const selecaoRaw = localStorage.getItem('hub_github_selecao');
+      if (selecaoRaw) {
+        try {
+          const selecao = JSON.parse(selecaoRaw);
+          if (Array.isArray(selecao)) {
+            const set = new Set(selecao.map(s => s.toLowerCase()));
+            (data.repos || []).forEach(r => {
+              const nomeCurto = (r.nome.includes('/') ? r.nome.split('/')[1] : r.nome).toLowerCase();
+              r.selecionado = set.has(r.nome.toLowerCase()) || set.has(nomeCurto);
+            });
+          }
+        } catch (_) {}
+      }
+      return data;
+    }
+  } catch (_) {}
+
+  return { repos: [], total: 0, limite_selecao: 30 };
+}
+
+/**
+ * Salva repositórios selecionados do GitHub (/api/github/selecao)
+ */
+export async function salvarSelecaoRepositoriosGitHub(repos) {
+  try {
+    localStorage.setItem('hub_github_selecao', JSON.stringify(repos));
+  } catch (_) {}
+
+  try {
+    const res = await fetch('/api/github/selecao', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify({ repos })
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (_) {}
+
+  return { repos };
 }

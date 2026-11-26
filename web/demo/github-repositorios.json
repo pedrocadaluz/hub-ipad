@@ -1,0 +1,18 @@
+{
+  "repos": [
+    { "nome": "pedrocadaluz/portal-corretor", "privado": false, "ultimo_push_em": "há 12 min", "selecionado": true },
+    { "nome": "pedrocadaluz/app-cliente", "privado": true, "ultimo_push_em": "há 3 h", "selecionado": true },
+    { "nome": "pedrocadaluz/crm-backend", "privado": true, "ultimo_push_em": "há 1 dia", "selecionado": true },
+    { "nome": "pedrocadaluz/site-institucional", "privado": false, "ultimo_push_em": "há 4 dias", "selecionado": true },
+    { "nome": "pedrocadaluz/hub", "privado": true, "ultimo_push_em": "há 5 min", "selecionado": true },
+    { "nome": "pedrocadaluz/gateway-pagamento", "privado": true, "ultimo_push_em": "há 6 dias", "selecionado": false },
+    { "nome": "pedrocadaluz/documentos-pdf", "privado": false, "ultimo_push_em": "há 1 semana", "selecionado": false },
+    { "nome": "pedrocadaluz/analytics-worker", "privado": true, "ultimo_push_em": "há 2 semanas", "selecionado": false },
+    { "nome": "pedrocadaluz/landing-vendas", "privado": false, "ultimo_push_em": "há 3 semanas", "selecionado": false },
+    { "nome": "pedrocadaluz/contratos-api", "privado": true, "ultimo_push_em": "há 1 mês", "selecionado": false },
+    { "nome": "pedrocadaluz/notificacoes-bot", "privado": false, "ultimo_push_em": "há 2 meses", "selecionado": false },
+    { "nome": "pedrocadaluz/design-tokens", "privado": false, "ultimo_push_em": "há 3 meses", "selecionado": false }
+  ],
+  "total": 12,
+  "limite_selecao": 30
+}

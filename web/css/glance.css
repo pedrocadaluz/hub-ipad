@@ -226,6 +226,284 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  position: relative;
+}
+
+.glance-repos-table-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.glance-table-scroll-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar,
+.glance-selector-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar-track,
+.glance-selector-list::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 3px;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar-thumb,
+.glance-selector-list::-webkit-scrollbar-thumb {
+  background: var(--border-light);
+  border-radius: 3px;
+}
+
+.glance-table-scroll-wrap::-webkit-scrollbar-thumb:hover,
+.glance-selector-list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-secondary);
+}
+
+.glance-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.glance-outline-btn {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary);
+  background-color: transparent;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  padding: 5px 10px;
+  cursor: pointer;
+  transition: all 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glance-outline-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.glance-btn-primary {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  color: #14110F;
+  background-color: var(--text-primary);
+  border: 1px solid var(--text-primary);
+  border-radius: var(--radius-xs);
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: opacity 150ms ease, background-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glance-btn-primary:hover {
+  background-color: #FFFFFF;
+}
+
+.glance-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.glance-btn-xs {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 150ms ease;
+}
+
+.glance-btn-xs:hover {
+  color: var(--text-primary);
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* Painel de seleção de repositórios */
+.glance-repos-selector-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+}
+
+.glance-selector-header {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-shrink: 0;
+}
+
+.glance-selector-counter {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.glance-selector-warning {
+  font-size: 11px;
+  color: var(--status-warn);
+  background-color: rgba(232, 163, 74, 0.1);
+  border: 1px solid rgba(232, 163, 74, 0.3);
+  border-radius: 4px;
+  padding: 4px 8px;
+}
+
+.glance-selector-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.glance-search-input {
+  flex: 1;
+  background-color: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-xs);
+  padding: 6px 10px;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 150ms ease;
+}
+
+.glance-search-input:focus {
+  border-color: var(--border-light);
+}
+
+.glance-selector-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glance-selector-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-right: 4px;
+}
+
+.glance-repo-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border-radius: var(--radius-xs);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.glance-repo-item:hover {
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.glance-repo-item.is-selected {
+  background-color: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.glance-repo-item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.glance-repo-checkbox {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent-orange);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.glance-repo-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.glance-repo-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.glance-repo-name {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.glance-repo-priv-badge {
+  font-size: 9px;
+  font-weight: 500;
+  padding: 1px 4px;
+  background-color: rgba(255, 255, 255, 0.06);
+  border-radius: 3px;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.glance-repo-meta-row {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.glance-selector-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
+.glance-selector-empty {
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+  padding: 32px 0;
 }
 
 .glance-table {
