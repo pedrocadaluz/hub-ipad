@@ -22,6 +22,11 @@ def test_token_longo():
     assert mascarar('ghp_' + 'a' * 36) != 'ghp_' + 'a' * 36
 
 
+def test_tokens_de_integracao_curto_sao_mascarados():
+    for token in ('rnd_' + 'a' * 24, 'sbp_' + 'b' * 24, 'AIzaSy' + 'c' * 28):
+        assert token not in mascarar(token)
+
+
 def test_texto_limpo_nao_muda():
     value = 'Serviço iniciou sem erros.'
     assert mascarar(value) == value
