@@ -45,7 +45,7 @@ def load() -> Config:
     secrets_file = data_dir / 'segredos.env'
     values = ler_segredos(secrets_file)
     integrations = {}
-    for key in ['HUB_GITHUB_TOKEN', 'HUB_RENDER_TOKEN', 'HUB_RENDER_OWNER_ID', 'HUB_VERCEL_TOKEN', 'HUB_VERCEL_TEAM_ID', 'HUB_SUPABASE_TOKEN', 'HUB_SUPABASE_PROJECTS', 'HUB_FOCO_ARQUIVO']:
+    for key in ['HUB_GITHUB_TOKEN', 'HUB_RENDER_TOKEN', 'HUB_RENDER_OWNER_ID', 'HUB_VERCEL_TOKEN', 'HUB_VERCEL_TEAM_ID', 'HUB_SUPABASE_TOKEN', 'HUB_SUPABASE_PROJECTS', 'HUB_FOCO_ARQUIVO', 'HUB_DIAGNOSTICO']:
         env_value = os.environ.get(key)
         if env_value:
             integrations[key] = env_value

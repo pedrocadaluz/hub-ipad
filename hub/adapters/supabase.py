@@ -1,4 +1,4 @@
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 import re
 
 from .api import ApiAdapter
@@ -53,7 +53,8 @@ class SupabaseAdapter(ApiAdapter):
         return self._get_json(self.base_url + f'/projects/{quote(ref)}')
 
     def _health(self, ref):
-        return self._get_json(self.base_url + f'/projects/{quote(ref)}/health') or []
+        query = urlencode({'services': 'auth,db,realtime,rest,storage'})
+        return self._get_json(self.base_url + f'/projects/{quote(ref)}/health?{query}') or []
 
     def _advisors(self, ref):
         data = self._get_json(self.base_url + f'/projects/{quote(ref)}/advisors/security') or []
@@ -65,22 +66,43 @@ class SupabaseAdapter(ApiAdapter):
 
     def _aggregate(self, ref):
         import time
-        project_rows = {project_ref: self._project(project_ref) or {} for project_ref in self.project_refs[:10]}
+        errors = {}
+        successful_sections = 0
+
+        def request(section, loader, fallback=None):
+            nonlocal successful_sections
+            try:
+                value = loader()
+            except (PermissionError, RuntimeError):
+                errors[section] = True
+                return fallback
+            successful_sections += 1
+            errors[section] = False
+            return value
+
+        project_rows = {}
+        project_errors = False
+        for project_ref in self.project_refs[:10]:
+            row = request('projeto' if project_ref == ref else f'projeto_{project_ref}', lambda project_ref=project_ref: self._project(project_ref), {})
+            if row is None:
+                project_errors = True
+            project_rows[project_ref] = row or {}
         project = project_rows.get(ref, {})
-        projects_available = [
+        projects_available = None if project_errors else [
             {'ref': project_ref, 'nome': project_rows.get(project_ref, {}).get('name') or project_ref}
             for project_ref in self.project_refs[:10]
         ]
-        health = self._health(ref)
-        advisors = self._advisors(ref)
-        backups_data = self._get_json(self.base_url + f'/projects/{quote(ref)}/database/backups') or {}
-        migrations_data = self._get_json(self.base_url + f'/projects/{quote(ref)}/database/migrations') or []
-        disk_data = self._get_json(self.base_url + f'/projects/{quote(ref)}/config/disk/util') or {}
-        metrics = self._metrics(ref)
+        health = request('servicos', lambda: self._health(ref), None)
+        advisors = request('avisos_seguranca', lambda: self._advisors(ref), None)
+        backups_data = request('backup', lambda: self._get_json(self.base_url + f'/projects/{quote(ref)}/database/backups'), None)
+        migrations_data = request('migration', lambda: self._get_json(self.base_url + f'/projects/{quote(ref)}/database/migrations'), None)
+        metrics = request('metricas', lambda: self._metrics(ref), None)
+        metrics = metrics or {}
         now = time.monotonic()
         previous = self._cpu_samples.get(ref)
         cpu_pct = calcular_cpu_pct(previous[1], metrics, now - previous[0]) if previous else None
-        self._cpu_samples[ref] = (now, metrics)
+        if not errors.get('metricas'):
+            self._cpu_samples[ref] = (now, metrics)
         services = {name: {'avisos': 0, 'erros': 0, 'serie': []} for name in ['postgres', 'edge_functions', 'auth', 'storage', 'realtime']}
         mapping = {'db': 'postgres', 'postgres': 'postgres', 'edge_functions': 'edge_functions', 'auth': 'auth', 'storage': 'storage', 'realtime': 'realtime'}
         for item in health if isinstance(health, list) else []:
@@ -96,8 +118,6 @@ class SupabaseAdapter(ApiAdapter):
         backups = backups_data.get('backups', []) if isinstance(backups_data, dict) else []
         latest_backup = max((item.get('inserted_at') for item in backups if item.get('inserted_at')), default=None)
         latest_migration = max((item.get('inserted_at') or item.get('created_at') or item.get('version') for item in migrations_data if isinstance(item, dict) and (item.get('inserted_at') or item.get('created_at') or item.get('version'))), default=None) if isinstance(migrations_data, list) else None
-        disk_metrics = disk_data.get('metrics', {}) if isinstance(disk_data, dict) else {}
-        disk_pct = round(disk_metrics['fs_used_bytes'] * 100 / disk_metrics['fs_size_bytes']) if disk_metrics.get('fs_size_bytes') else None
         def metric_sum(name):
             rows = metrics.get(name, [])
             return round(sum(value for _, value in rows)) if rows else None
@@ -109,7 +129,7 @@ class SupabaseAdapter(ApiAdapter):
         memory_pct = round(100 * (memory_total - memory_available) / memory_total) if memory_total and memory_available is not None else None
         connections = metric_sum('pgbouncer_pools_client_active_connections')
         max_connections = metric_first('pgbouncer_config_max_client_connections')
-        return {'projeto': project.get('name', ref), 'projeto_ref': ref, 'projetos_disponiveis': projects_available, 'status': self._status(project.get('status')), 'compute': project.get('compute', project.get('compute_size')), 'ultima_migration': latest_migration, 'ultimo_backup': latest_backup, 'recursos': {'cpu_pct': cpu_pct, 'disco_pct': disk_pct, 'ram_pct': memory_pct, 'conexoes': [connections, max_connections]}, 'servicos': services, 'avisos_seguranca': warnings}
+        return {'estado': 'erro' if successful_sections == 0 else 'ok', 'projeto': project.get('name', ref) if project else None, 'projeto_erro': bool(errors.get('projeto')), 'projeto_ref': ref, 'projetos_disponiveis': projects_available, 'status': self._status(project.get('status')) if project else None, 'compute': project.get('compute', project.get('compute_size')) if project else None, 'ultima_migration': latest_migration if not errors.get('migration') else None, 'migration_erro': bool(errors.get('migration')), 'ultimo_backup': latest_backup if not errors.get('backup') else None, 'backup_erro': bool(errors.get('backup')), 'recursos': {'cpu_pct': cpu_pct, 'disco_pct': None, 'ram_pct': memory_pct, 'conexoes': [connections, max_connections]}, 'disco_erro': False, 'metricas_erro': bool(errors.get('metricas')), 'servicos': services if not errors.get('servicos') else None, 'servicos_erro': bool(errors.get('servicos')), 'avisos_seguranca': warnings if not errors.get('avisos_seguranca') else None, 'avisos_seguranca_erro': bool(errors.get('avisos_seguranca'))}
 
     def coletar(self):
         if not self.token or not self.project_refs: return self._missing()

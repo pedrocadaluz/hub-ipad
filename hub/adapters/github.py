@@ -87,6 +87,17 @@ class GitHubAdapter(ApiAdapter):
         return list(self._selecao)
 
     def _graphql(self, repos):
+        started = time.perf_counter()
+        url = 'https://api.github.com/graphql'
+        try:
+            result = self._graphql_request(repos)
+        except Exception as error:
+            self._registrar_diagnostico(url, type(error).__name__, started)
+            raise
+        self._registrar_diagnostico(url, 200, started)
+        return result
+
+    def _graphql_request(self, repos):
         fields = []
         variables = {}
         declarations = []
@@ -155,13 +166,15 @@ class GitHubAdapter(ApiAdapter):
                 elif conclusion in ('failure', 'cancelled', 'timed_out', 'action_required'):
                     workflow_state = 'falhou'
         except (PermissionError, RuntimeError):
-            pass
+            workflow_state = 'erro'
         try:
             combined = self._get_json(f'{base}/commits/{quote(branch, safe="")}/status') or {}
             state = str(combined.get('state') or '').lower() if isinstance(combined, dict) else ''
             combined_state = {'success': 'verde', 'failure': 'falhou', 'error': 'falhou', 'pending': 'rodando'}.get(state, 'sem')
         except (PermissionError, RuntimeError):
-            pass
+            combined_state = 'erro'
+        if workflow_state == combined_state == 'erro':
+            return 'erro'
         if 'falhou' in (workflow_state, combined_state):
             return 'falhou'
         if 'rodando' in (workflow_state, combined_state):
@@ -172,32 +185,39 @@ class GitHubAdapter(ApiAdapter):
         repos = self._selecionados(self._repositories())
         if not repos:
             return {'repos': [], 'prs': []}
-        data = self._graphql(repos)
+        try:
+            data = self._graphql(repos)
+            prs_erro = False
+        except (PermissionError, RuntimeError):
+            data = {}
+            prs_erro = True
         repos_out, prs_out = [], []
         for index, repo in enumerate(repos):
             info = data.get(f'r{index}') or {}
             pulls = info.get('pullRequests') or {}
             nodes = pulls.get('nodes') or []
             full_name = repo.get('full_name', repo.get('name', ''))
+            ci = self._estado_ci(repo)
             repos_out.append({
                 'nome': self.truncar(full_name, 80),
                 'branch': repo.get('default_branch'),
                 'ultimo_push_em': repo.get('pushed_at'),
-                'prs_abertos': int(pulls.get('totalCount') or 0),
-                'ci': self._estado_ci(repo),
+                'prs_abertos': None if prs_erro else int(pulls.get('totalCount') or 0),
+                'ci': ci,
+                'ci_erro': ci == 'erro',
             })
             for pr in nodes[:10]:
                 prs_out.append({'titulo': self.truncar(pr.get('title', ''), 120), 'repo': full_name, 'aberto_em': pr.get('createdAt'), 'ci': 'sem'})
-        return {'repos': repos_out, 'prs': prs_out}
+        return {'estado': 'aviso' if prs_erro else 'ok', 'repos': repos_out, 'prs': None if prs_erro else prs_out, 'prs_erro': prs_erro, 'repos_erro': False}
 
     def coletar(self):
         if not self.token:
             return self._missing()
         try:
             detail = self._detalhe_atual()
-            count = sum(repo['prs_abertos'] for repo in detail['repos'])
+            count = sum(repo['prs_abertos'] or 0 for repo in detail['repos'])
             states = [repo['ci'] for repo in detail['repos']]
-            status = 'erro' if 'falhou' in states else ('aviso' if any(state != 'verde' for state in states) else 'ok')
+            status = 'erro' if detail.get('prs_erro') or 'erro' in states else ('aviso' if 'falhou' in states or any(state != 'verde' for state in states) else 'ok')
             label = {'erro': 'vermelho', 'aviso': 'com alertas', 'ok': 'verde'}[status]
             return {'estado': 'ok', 'status': status, 'resumo': f'{count} PRs abertos · CI {label}', 'repos': len(detail['repos'])}
         except (PermissionError, RuntimeError) as error:
@@ -206,4 +226,7 @@ class GitHubAdapter(ApiAdapter):
     def detalhe(self, id='github', revelado=False):
         if not self.token:
             return {'estado': 'sem_dados', 'repos': [], 'prs': []}
-        return self._cached_detail('github', self._detalhe_atual)
+        try:
+            return self._cached_detail('github', self._detalhe_atual)
+        except (PermissionError, RuntimeError):
+            return {'estado': 'erro', 'repos': None, 'prs': None, 'repos_erro': True, 'prs_erro': True}
