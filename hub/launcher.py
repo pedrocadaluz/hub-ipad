@@ -140,7 +140,7 @@ def main(argv=None):
     if not ip:
         raise SystemExit('Nenhum IP privado encontrado. Conecte-se a uma rede local ou use o hotspot do celular.')
     port = porta_livre(cfg.port, cfg.host)
-    cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, cfg.token, cfg.senha)
+    cfg = config_module.Config(cfg.data_dir, cfg.secrets_file, cfg.host, port, cfg.token, cfg.senha, integracoes=cfg.integracoes)
     if rede_publica_windows():
         root = tk.Tk(); root.withdraw()
         messagebox.showwarning('Rede pública', 'A rede atual está marcada como pública. O Hub só funciona na rede local. Considere usar o hotspot do celular.')
