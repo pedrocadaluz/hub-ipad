@@ -1,4 +1,4 @@
-﻿from dataclasses import dataclass, field
+from dataclasses import dataclass, field
 from pathlib import Path
 import os
 import secrets
@@ -19,7 +19,7 @@ def ler_segredos(path: Path) -> dict[str, str]:
     values: dict[str, str] = {}
     try:
         for line in path.read_text(encoding='utf-8').splitlines():
-            line = line.strip()
+            line = line.lstrip('\ufeff').strip()
             if not line or line.startswith('#') or '=' not in line:
                 continue
             key, value = line.split('=', 1)
