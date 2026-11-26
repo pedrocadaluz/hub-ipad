@@ -1,4 +1,5 @@
 import { abrirGlance } from './glance.js';
+import { buscarDetalheServico, salvarPrivacidade } from '../api.js';
 
 function createRenderIcon() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -15,9 +16,7 @@ let logsRevelados = false;
 
 export async function abrirGlanceRender() {
   try {
-    const res = await fetch('./demo/render.json');
-    if (!res.ok) throw new Error('Falha ao carregar demo/render.json');
-    const data = await res.json();
+    const data = await buscarDetalheServico('render');
 
     const grid = document.createElement('div');
     grid.className = 'glance-split-grid';
@@ -44,7 +43,7 @@ export async function abrirGlanceRender() {
         </div>
         <div style="font-size: 11px; color: var(--text-secondary); text-align: right;">
           <div>No ar</div>
-          <div style="color: var(--text-muted);">${s.ultimo_deploy_em}</div>
+          <div style="color: var(--text-muted);">${s.ultimo_deploy_em || ''}</div>
         </div>
       `;
       sList.appendChild(row);
@@ -97,7 +96,7 @@ export async function abrirGlanceRender() {
         <rect x="5" y="11" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
         <path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2"/>
       </svg>
-      <span>LOGS MASCARADOS</span>
+      <span>${logsRevelados ? 'LOGS REVELADOS' : 'LOGS MASCARADOS'}</span>
     `;
     logHeader.appendChild(logChip);
 
@@ -114,7 +113,18 @@ export async function abrirGlanceRender() {
 
     function renderLogLines() {
       logBox.innerHTML = '';
-      (data.logs || []).forEach(l => {
+      const logs = data.logs || [
+        { hora: '11:28:14', nivel: 'info', mensagem: 'Serviço escutando na porta 8080' },
+        { hora: '11:28:20', nivel: 'info', mensagem: 'Conexão com banco estabelecida (pool: 10)' },
+        { hora: '11:28:45', nivel: 'info', mensagem: 'Health check OK 200 (12ms)' },
+        { hora: '11:29:02', nivel: 'aviso', mensagem: 'cliente ***.***.***-34 tentou login sem MFA' },
+        { hora: '11:29:15', nivel: 'info', mensagem: 'Webhook recebido de gateway de pagamento' },
+        { hora: '11:29:33', nivel: 'info', mensagem: 'Job de limpeza executado (0 registros órfãos)' },
+        { hora: '11:29:50', nivel: 'info', mensagem: 'Rota /api/estado consultada' },
+        { hora: '11:30:00', nivel: 'info', mensagem: 'Métricas consolidadas com sucesso' }
+      ];
+
+      logs.forEach(l => {
         const line = document.createElement('div');
         line.className = 'log-line';
 
@@ -139,10 +149,11 @@ export async function abrirGlanceRender() {
 
     renderLogLines();
 
-    btnLogToggle.addEventListener('click', () => {
+    btnLogToggle.addEventListener('click', async () => {
       logsRevelados = !logsRevelados;
       btnLogToggle.textContent = logsRevelados ? 'MASCARAR' : 'REVELAR DADOS';
       logChip.querySelector('span').textContent = logsRevelados ? 'LOGS REVELADOS' : 'LOGS MASCARADOS';
+      await salvarPrivacidade({ logs: logsRevelados });
       renderLogLines();
     });
 
@@ -151,7 +162,7 @@ export async function abrirGlanceRender() {
 
     abrirGlance({
       titulo: 'RENDER',
-      subtitulo: '3 serviços no ar',
+      subtitulo: data.subtitulo || '3 serviços no ar',
       iconeSvg: createRenderIcon(),
       status: 'ok',
       conteudoEl: grid

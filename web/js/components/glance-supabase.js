@@ -1,4 +1,6 @@
 import { abrirGlance } from './glance.js';
+import { buscarDetalheServico } from '../api.js';
+import { truncarTexto } from '../format.js';
 
 function createSupabaseIcon() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -14,9 +16,7 @@ function createSupabaseIcon() {
 
 export async function abrirGlanceSupabase() {
   try {
-    const res = await fetch('./demo/supabase.json');
-    if (!res.ok) throw new Error('Falha ao carregar demo/supabase.json');
-    const data = await res.json();
+    const data = await buscarDetalheServico('supabase');
 
     const wrap = document.createElement('div');
     wrap.className = 'glance-supabase-wrap';
@@ -24,6 +24,8 @@ export async function abrirGlanceSupabase() {
     // 1. Faixa de 4 tiles de estatísticas
     const tilesRow = document.createElement('div');
     tilesRow.className = 'supabase-tiles-row';
+
+    const migracaoFormatada = truncarTexto(data.ultima_migration || '137_integracoes...', 22);
 
     tilesRow.innerHTML = `
       <div class="supabase-tile">
@@ -39,13 +41,13 @@ export async function abrirGlanceSupabase() {
       </div>
       <div class="supabase-tile">
         <span class="supabase-tile-label">ÚLTIMA MIGRATION</span>
-        <div class="supabase-tile-val tabular-nums" style="font-size: 12px;">${data.ultima_migration || '137_integracoes...'}</div>
+        <div class="supabase-tile-val tabular-nums" style="font-size: 12px;">${migracaoFormatada}</div>
       </div>
       <div class="supabase-tile">
         <span class="supabase-tile-label">ÚLTIMO BACKUP</span>
         <div class="supabase-tile-val">
           <span class="status-dot warn"></span>
-          <span style="color: var(--status-warn);">Nenhum</span>
+          <span style="color: var(--status-warn);">${data.ultimo_backup || 'Nenhum'}</span>
         </div>
       </div>
     `;

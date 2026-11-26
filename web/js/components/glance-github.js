@@ -1,4 +1,5 @@
 import { abrirGlance } from './glance.js';
+import { buscarDetalheServico } from '../api.js';
 
 function createGitHubIcon() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -14,9 +15,7 @@ function createGitHubIcon() {
 
 export async function abrirGlanceGitHub() {
   try {
-    const res = await fetch('./demo/github.json');
-    if (!res.ok) throw new Error('Falha ao carregar demo/github.json');
-    const data = await res.json();
+    const data = await buscarDetalheServico('github');
 
     const grid = document.createElement('div');
     grid.className = 'glance-github-grid';

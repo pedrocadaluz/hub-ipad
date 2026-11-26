@@ -12,8 +12,11 @@ import { abrirGlanceGitHub } from './components/glance-github.js';
 import { abrirGlanceRender } from './components/glance-render.js';
 import { abrirGlanceSupabase } from './components/glance-supabase.js';
 import { abrirGlanceVercel } from './components/glance-vercel.js';
+import { initLayoutEditor, aplicarLayout } from './components/layout-editor.js';
+import { buscarEstado, buscarLayout, salvarPrivacidade } from './api.js';
 
 let estadoAtual = null;
+let pollTimer = null;
 
 export function abrirGlanceServico(id) {
   if (id === 'github') abrirGlanceGitHub();
@@ -26,34 +29,32 @@ export function abrirGlanceServico(id) {
 window.abrirGlanceCota = abrirGlanceCota;
 window.abrirGlanceServico = abrirGlanceServico;
 
-async function carregarDados() {
-  try {
-    const res = await fetch('./demo/estado.json');
-    if (!res.ok) throw new Error('Falha ao carregar demo/estado.json');
-    estadoAtual = await res.json();
-    atualizarInterface(estadoAtual);
-  } catch (err) {
-    console.error('Erro ao buscar dados:', err);
-  }
-}
+async function atualizarEstado() {
+  const res = await buscarEstado();
 
-function atualizarInterface(dados) {
-  if (!dados) return;
-
-  // 1. Cabeçalho
   const statusDot = document.getElementById('header-status-dot');
   const statusLabel = document.getElementById('header-status-label');
-  if (dados.pc && dados.pc.estado === 'ok') {
-    statusDot.className = 'status-dot';
-    statusLabel.textContent = 'PC LIGADO';
+
+  if (!res.sucesso) {
+    if (statusDot) statusDot.className = 'status-dot warn';
+    if (statusLabel) statusLabel.textContent = 'RECONECTANDO';
+    return;
+  }
+
+  estadoAtual = res.dados;
+
+  // 1. Cabeçalho
+  if (estadoAtual.pc && estadoAtual.pc.estado === 'ok') {
+    if (statusDot) statusDot.className = 'status-dot';
+    if (statusLabel) statusLabel.textContent = 'PC LIGADO';
   } else {
-    statusDot.className = 'status-dot warn';
-    statusLabel.textContent = 'RECONECTANDO';
+    if (statusDot) statusDot.className = 'status-dot warn';
+    if (statusLabel) statusLabel.textContent = 'SEM SINAL';
   }
 
   // 2. Faixa do Computador
-  if (dados.pc && dados.pc.valor) {
-    const pc = dados.pc.valor;
+  if (estadoAtual.pc && estadoAtual.pc.valor) {
+    const pc = estadoAtual.pc.valor;
     renderCPU(document.getElementById('card-cpu'), pc.cpu);
     renderMemory(document.getElementById('card-memory'), pc.memoria);
     renderNetwork(document.getElementById('card-network'), pc.internet);
@@ -61,25 +62,42 @@ function atualizarInterface(dados) {
   }
 
   // 3. Faixa do Meio: Cotas e Foco
-  renderQuotaWidget(document.getElementById('card-cotas'), dados.cotas, (providerId) => {
-    // Destaca linha selecionada
+  renderQuotaWidget(document.getElementById('card-cotas'), estadoAtual.cotas, (providerId) => {
     document.querySelectorAll('.cota-row, .cota-outras').forEach(r => r.classList.remove('is-active'));
     const target = document.querySelector(`[data-id="${providerId}"]`);
     if (target) target.classList.add('is-active');
     abrirGlanceCota(providerId);
   });
 
-  renderFocusWidget(document.getElementById('card-foco'), dados.foco, (revelado) => {
-    console.log('Privacidade do foco alterada:', revelado);
+  renderFocusWidget(document.getElementById('card-foco'), estadoAtual.foco, async (revelado) => {
+    await salvarPrivacidade({ foco: revelado });
   });
 
   // 4. Faixa de Serviços
-  renderServicesWidget(document.getElementById('row-services'), dados.servicos, (serviceId) => {
+  renderServicesWidget(document.getElementById('row-services'), estadoAtual.servicos, (serviceId) => {
     document.querySelectorAll('.service-card').forEach(c => c.classList.remove('is-active'));
     const target = document.querySelector(`[data-service="${serviceId}"]`);
     if (target) target.classList.add('is-active');
     abrirGlanceServico(serviceId);
   });
+}
+
+function iniciarPolling() {
+  if (pollTimer) clearInterval(pollTimer);
+  atualizarEstado();
+  pollTimer = setInterval(atualizarEstado, 3000);
+}
+
+document.addEventListener('DOMContentLoaded', async () => {
+  initGlance();
+
+  // Inicializa layout
+  const layout = await buscarLayout();
+  initLayoutEditor(layout);
+
+  // Inicia atualização contínua a cada 3s
+  iniciarPolling();
+
   // Se houver parâmetro ?glance= na URL, abre automaticamente (útil para QA e deep link)
   const params = new URLSearchParams(window.location.search);
   const glanceParam = params.get('glance');
@@ -90,9 +108,10 @@ function atualizarInterface(dados) {
       abrirGlanceServico(glanceParam);
     }
   }
-}
 
-document.addEventListener('DOMContentLoaded', () => {
-  initGlance();
-  carregarDados();
+  // Se houver parâmetro ?edit=1 na URL, abre modo edição
+  if (params.get('edit') === '1') {
+    const btnLayout = document.getElementById('btn-layout');
+    if (btnLayout) btnLayout.click();
+  }
 });

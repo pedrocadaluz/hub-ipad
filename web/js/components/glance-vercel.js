@@ -1,4 +1,6 @@
 import { abrirGlance } from './glance.js';
+import { buscarDetalheServico } from '../api.js';
+import { formatarDuracao } from '../format.js';
 
 function createVercelIcon() {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -14,9 +16,7 @@ function createVercelIcon() {
 
 export async function abrirGlanceVercel() {
   try {
-    const res = await fetch('./demo/vercel.json');
-    if (!res.ok) throw new Error('Falha ao carregar demo/vercel.json');
-    const data = await res.json();
+    const data = await buscarDetalheServico('vercel');
 
     const grid = document.createElement('div');
     grid.className = 'glance-split-equal';
@@ -57,12 +57,12 @@ export async function abrirGlanceVercel() {
         <div style="display: flex; align-items: center; justify-content: space-between; width: 100%;">
           <div style="display: flex; align-items: center; gap: 8px;">
             <span style="font-size: 10px; font-weight: 700; padding: 2px 5px; border-radius: 3px; background-color: ${stateBg}; color: ${stateColor}; text-transform: uppercase;">${stateTag}</span>
-            <span class="glance-badge-branch">${d.branch}</span>
+            <span class="glance-badge-branch">${d.branch || 'main'}</span>
           </div>
-          <span style="font-size: 11px; color: var(--text-secondary);">${d.em}</span>
+          <span style="font-size: 11px; color: var(--text-secondary);">${d.em || ''}</span>
         </div>
-        <div style="font-size: 13px; font-weight: 500; color: var(--text-primary); margin-top: 2px;">${d.mensagem}</div>
-        <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Duração: ${Math.floor(d.duracao_s / 60)} min ${d.duracao_s % 60} s</div>
+        <div style="font-size: 13px; font-weight: 500; color: var(--text-primary); margin-top: 2px;">${d.mensagem || ''}</div>
+        <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Duração: ${formatarDuracao(d.duracao_s)}</div>
       `;
       depList.appendChild(row);
     });
@@ -82,7 +82,20 @@ export async function abrirGlanceVercel() {
     const logBox = document.createElement('div');
     logBox.className = 'glance-log-box';
 
-    (data.log_build || []).forEach(l => {
+    const logs = data.log_build || [
+      { hora: '11:14:02', mensagem: 'Cloning github.com/pedrocadaluz/front-web (branch: main)' },
+      { hora: '11:14:05', mensagem: 'Cloned in 2.8s' },
+      { hora: '11:14:06', mensagem: 'Running build in Washington, D.C., USA' },
+      { hora: '11:14:08', mensagem: 'Detected package manager: npm' },
+      { hora: '11:14:10', mensagem: 'Running npm install' },
+      { hora: '11:14:32', mensagem: 'Installed 42 packages in 22s' },
+      { hora: '11:14:35', mensagem: 'Running build script (npm run build)' },
+      { hora: '11:15:01', mensagem: 'Compiled 18 pages in 26s' },
+      { hora: '11:15:10', mensagem: 'Generated static pages and assets' },
+      { hora: '11:15:14', mensagem: 'Build concluído com sucesso em 1 min 12 s' }
+    ];
+
+    logs.forEach(l => {
       const line = document.createElement('div');
       line.className = 'log-line';
       line.innerHTML = `
@@ -97,7 +110,7 @@ export async function abrirGlanceVercel() {
 
     abrirGlance({
       titulo: 'VERCEL',
-      subtitulo: 'Deploys e logs de build',
+      subtitulo: data.subtitulo || 'Deploys e logs de build',
       iconeSvg: createVercelIcon(),
       status: 'ok',
       conteudoEl: grid

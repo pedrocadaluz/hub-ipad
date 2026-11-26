@@ -1,5 +1,7 @@
 import { SegmentedProgressBar } from './bars.js';
 import { abrirGlance } from './glance.js';
+import { buscarDetalheCota } from '../api.js';
+import { textoReinicio } from '../format.js';
 
 function createIcon(id) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -36,24 +38,9 @@ function createIcon(id) {
   return svg;
 }
 
-function formatResetText(iso) {
-  if (!iso) return 'Redefinição contínua';
-  // Formatações descritivas conforme spec
-  if (iso.includes('T15:30')) return 'Redefine em 4 horas';
-  if (iso.includes('T16:30')) return 'Redefine em 5 horas';
-  if (iso.includes('T14:30')) return 'Redefine em 3 horas';
-  if (iso.includes('T16:00')) return 'Redefine em 5 horas';
-  if (iso.includes('T00:00') || iso.includes('11-27')) return 'Redefine amanhã';
-  if (iso.includes('12-03')) return 'Redefine em 7 dias';
-  if (iso.includes('11:30:00')) return 'Redefinindo agora';
-  return 'Redefine em breve';
-}
-
 export async function abrirGlanceCota(providerId) {
   try {
-    const res = await fetch(`./demo/${providerId}.json`);
-    if (!res.ok) throw new Error(`Falha ao carregar demo/${providerId}.json`);
-    const data = await res.json();
+    const data = await buscarDetalheCota(providerId);
 
     const wrap = document.createElement('div');
     wrap.className = 'glance-quota-wrap';
@@ -95,17 +82,17 @@ export async function abrirGlanceCota(providerId) {
 
         const pct = document.createElement('span');
         pct.className = 'glance-quota-row-pct tabular-nums';
-        pct.textContent = `${item.pct}%`;
+        pct.textContent = `${item.pct !== null && item.pct !== undefined ? item.pct : 0}%`;
         top.appendChild(pct);
         row.appendChild(top);
 
         // Barra segmentada (~40 segmentos)
-        const segBar = SegmentedProgressBar(item.pct, corCheio, corVazio, { total: 40, height: 14 });
+        const segBar = SegmentedProgressBar(item.pct || 0, corCheio, corVazio, { total: 40, height: 14 });
         row.appendChild(segBar);
 
         const bottom = document.createElement('div');
         bottom.className = 'glance-quota-row-bottom';
-        bottom.textContent = formatResetText(item.reinicia_em);
+        bottom.textContent = textoReinicio(item.reinicia_em);
         row.appendChild(bottom);
 
         gEl.appendChild(row);
@@ -115,7 +102,7 @@ export async function abrirGlanceCota(providerId) {
     });
 
     abrirGlance({
-      titulo: data.nome.toUpperCase(),
+      titulo: (data.nome || providerId).toUpperCase(),
       subtitulo: data.plano || '',
       iconeSvg: createIcon(providerId),
       conteudoEl: wrap
