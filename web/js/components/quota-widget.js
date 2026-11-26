@@ -1,46 +1,31 @@
 import { ProgressBar } from './bars.js';
 
 /**
- * Cria ícone SVG vetorial minimalista para cada provedor
+ * Cria ícone para cada provedor (usando imagens reais geradas em img/ ou SVG para lista)
  */
 function createProviderIcon(id) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 28 28');
-  svg.setAttribute('width', '28');
-  svg.setAttribute('height', '28');
-
-  if (id === 'claude') {
-    // Espiral / círculos concêntricos terracota
-    svg.innerHTML = `
-      <circle cx="14" cy="14" r="11" fill="none" stroke="#E8833A" stroke-width="1.75" opacity="0.4"/>
-      <circle cx="14" cy="14" r="7.5" fill="none" stroke="#E8833A" stroke-width="2"/>
-      <circle cx="14" cy="14" r="3.5" fill="#E8833A"/>
-    `;
-  } else if (id === 'codex') {
-    // Círculos concêntricos verdes
-    svg.innerHTML = `
-      <circle cx="14" cy="14" r="11" fill="none" stroke="#6FA57A" stroke-width="1.75" opacity="0.35"/>
-      <circle cx="14" cy="14" r="7.5" fill="none" stroke="#6FA57A" stroke-width="2"/>
-      <circle cx="14" cy="14" r="3.5" fill="none" stroke="#6FA57A" stroke-width="1.75"/>
-    `;
-  } else if (id === 'antigravity') {
-    // Órbita / anel azul-ardósia
-    svg.innerHTML = `
-      <circle cx="14" cy="14" r="11" fill="none" stroke="#6D8FA3" stroke-width="1.75" opacity="0.35"/>
-      <ellipse cx="14" cy="14" rx="8" ry="5.5" fill="none" stroke="#6D8FA3" stroke-width="2" transform="rotate(-25 14 14)"/>
-      <circle cx="14" cy="14" r="3.5" fill="#6D8FA3"/>
-    `;
-  } else {
-    // Ícone de lista / menu para Outras Cotas
-    svg.setAttribute('viewBox', '0 0 24 24');
-    svg.setAttribute('width', '22');
-    svg.setAttribute('height', '22');
-    svg.innerHTML = `
-      <line x1="3" y1="6" x2="21" y2="6" stroke="#8C8279" stroke-width="1.75" stroke-linecap="round"/>
-      <line x1="3" y1="12" x2="21" y2="12" stroke="#8C8279" stroke-width="1.75" stroke-linecap="round"/>
-      <line x1="3" y1="18" x2="21" y2="18" stroke="#8C8279" stroke-width="1.75" stroke-linecap="round"/>
-    `;
+  if (id === 'claude' || id === 'codex' || id === 'antigravity') {
+    const img = document.createElement('img');
+    img.src = `img/${id}.png`;
+    img.srcset = `img/${id}.png 1x, img/${id}@2x.png 2x`;
+    img.alt = id;
+    img.style.width = '24px';
+    img.style.height = '24px';
+    img.style.objectFit = 'contain';
+    img.style.display = 'block';
+    return img;
   }
+
+  // Ícone de lista / menu para Outras Cotas
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '22');
+  svg.setAttribute('height', '22');
+  svg.innerHTML = `
+    <line x1="3" y1="6" x2="21" y2="6" stroke="#8C8279" stroke-width="1.75" stroke-linecap="round"/>
+    <line x1="3" y1="12" x2="21" y2="12" stroke="#8C8279" stroke-width="1.75" stroke-linecap="round"/>
+    <line x1="3" y1="18" x2="21" y2="18" stroke="#8C8279" stroke-width="1.75" stroke-linecap="round"/>
+  `;
   return svg;
 }
 

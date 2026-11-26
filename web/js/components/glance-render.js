@@ -2,14 +2,15 @@ import { abrirGlance } from './glance.js';
 import { buscarDetalheServico, salvarPrivacidade } from '../api.js';
 
 function createRenderIcon() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('width', '24');
-  svg.setAttribute('height', '24');
-  svg.innerHTML = `
-    <path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="M8 7c2.5 0 4.5 2 4.5 4.5v3c0 2.5 2 4.5 4.5 4.5s4.5-2 4.5-4.5-2-4.5-4.5-4.5h-9C5 10 3 12 3 14.5S5 19 7.5 19"/>
-  `;
-  return svg;
+  const img = document.createElement('img');
+  img.src = 'img/render.png';
+  img.srcset = 'img/render.png 1x, img/render@2x.png 2x';
+  img.alt = 'Render';
+  img.style.width = '28px';
+  img.style.height = '28px';
+  img.style.objectFit = 'contain';
+  img.style.display = 'block';
+  return img;
 }
 
 let logsRevelados = false;
