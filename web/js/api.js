@@ -65,9 +65,19 @@ export async function buscarDetalheCota(providerId) {
 /**
  * Busca detalhe de um serviço (/api/detalhe/servico/:id)
  */
-export async function buscarDetalheServico(serviceId) {
+export async function buscarDetalheServico(serviceId, queryParams = null) {
+  let queryString = '';
+  if (queryParams) {
+    if (typeof queryParams === 'string') {
+      queryString = `?projeto=${encodeURIComponent(queryParams)}`;
+    } else {
+      const q = new URLSearchParams(queryParams).toString();
+      if (q) queryString = `?${q}`;
+    }
+  }
+
   try {
-    const res = await fetch(`/api/detalhe/servico/${serviceId}`, { cache: 'no-store' });
+    const res = await fetch(`/api/detalhe/servico/${serviceId}${queryString}`, { cache: 'no-store' });
     if (res.ok) {
       return await res.json();
     }
@@ -77,6 +87,19 @@ export async function buscarDetalheServico(serviceId) {
   const fallback = await fetch(`./demo/${serviceId}.json`);
   if (!fallback.ok) throw new Error(`Não foi possível carregar serviço ${serviceId}`);
   const demoData = await fallback.json();
+
+  // Em modo demo para Supabase, suporta troca de projeto via ref
+  if (serviceId === 'supabase') {
+    const refSolicitado = typeof queryParams === 'string'
+      ? queryParams
+      : (queryParams && queryParams.projeto ? queryParams.projeto : null);
+
+    if (refSolicitado && demoData.projetos && demoData.projetos[refSolicitado]) {
+      const projData = JSON.parse(JSON.stringify(demoData.projetos[refSolicitado]));
+      projData.projetos_disponiveis = demoData.projetos_disponiveis;
+      return projData;
+    }
+  }
 
   // Em modo demo para GitHub, aplica filtro de seleção salvo se existir
   if (serviceId === 'github') {

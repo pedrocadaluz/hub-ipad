@@ -68,7 +68,7 @@ Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços)
      - Botão `Cancelar` para descartar edições não confirmadas.
 6. **Render:** lista de serviços no ar à esquerda com logo real; atividade recente à direita com timeline de deploys e terminal de logs com máscara de dados sensíveis e botão para revelar.
 7. **Vercel:** histórico de deploys recentes à esquerda com tags de status (`PRONTO`, `CONSTRUINDO`, `ERRO`) e terminal de log de build em fonte mono à direita.
-8. **Supabase:** faixa de 4 tiles de status (saudável, computação NANO, migração truncada, backup em alerta âmbar), linha de métricas de recursos, grade de 5 serviços (Postgres, Edge Functions, Auth, Storage, Realtime) com contadores e mini-gráficos, e card inferior de avisos de segurança.
+8. **Supabase (com suporte a múltiplos projetos):** faixa de abas pequenas (chips) abaixo do cabeçalho quando houver mais de um projeto (ex: `projeto-principal` e `projeto-dev`), permitindo alternância instantânea de projeto via `GET /api/detalhe/servico/supabase?projeto=<ref>`; faixa de 4 tiles de status (saudável/aviso, computação NANO/MICRO, migração truncada, backup), linha de métricas de recursos, grade de 5 serviços (Postgres, Edge Functions, Auth, Storage, Realtime) com contadores e mini-gráficos, e card inferior de avisos de segurança. Sem abas quando houver apenas um projeto.
 9. **Foco da Semana:** cabeçalho com ícone de alvo/bullseye, título `FOCO DA SEMANA` e semana atual como subtítulo; seções em caixas individuais com títulos em caixa alta pequena (`secoes[].titulo`), itens numerados destacados e subitens recuados em tom secundário com borda vertical; suporte a rolagem interna suave e deep link direto por `?glance=foco`.
 
 ---
