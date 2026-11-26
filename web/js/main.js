@@ -6,13 +6,25 @@ import { renderCPU, renderMemory, renderNetwork, renderDiskBattery } from './com
 import { renderQuotaWidget } from './components/quota-widget.js';
 import { renderFocusWidget } from './components/focus-widget.js';
 import { renderServicesWidget } from './components/services-widget.js';
-import { initGlance, abrirGlance } from './components/glance.js';
+import { initGlance } from './components/glance.js';
 import { abrirGlanceCota } from './components/glance-quota.js';
+import { abrirGlanceGitHub } from './components/glance-github.js';
+import { abrirGlanceRender } from './components/glance-render.js';
+import { abrirGlanceSupabase } from './components/glance-supabase.js';
+import { abrirGlanceVercel } from './components/glance-vercel.js';
 
 let estadoAtual = null;
 
-// Expõe globalmente para os componentes
+export function abrirGlanceServico(id) {
+  if (id === 'github') abrirGlanceGitHub();
+  else if (id === 'render') abrirGlanceRender();
+  else if (id === 'supabase') abrirGlanceSupabase();
+  else if (id === 'vercel') abrirGlanceVercel();
+}
+
+// Expõe globalmente para uso direto
 window.abrirGlanceCota = abrirGlanceCota;
+window.abrirGlanceServico = abrirGlanceServico;
 
 async function carregarDados() {
   try {
@@ -50,10 +62,11 @@ function atualizarInterface(dados) {
 
   // 3. Faixa do Meio: Cotas e Foco
   renderQuotaWidget(document.getElementById('card-cotas'), dados.cotas, (providerId) => {
-    console.log('Cota selecionada:', providerId);
-    if (window.abrirGlanceCota) {
-      window.abrirGlanceCota(providerId);
-    }
+    // Destaca linha selecionada
+    document.querySelectorAll('.cota-row, .cota-outras').forEach(r => r.classList.remove('is-active'));
+    const target = document.querySelector(`[data-id="${providerId}"]`);
+    if (target) target.classList.add('is-active');
+    abrirGlanceCota(providerId);
   });
 
   renderFocusWidget(document.getElementById('card-foco'), dados.foco, (revelado) => {
@@ -62,10 +75,10 @@ function atualizarInterface(dados) {
 
   // 4. Faixa de Serviços
   renderServicesWidget(document.getElementById('row-services'), dados.servicos, (serviceId) => {
-    console.log('Serviço selecionado:', serviceId);
-    if (window.abrirGlanceServico) {
-      window.abrirGlanceServico(serviceId);
-    }
+    document.querySelectorAll('.service-card').forEach(c => c.classList.remove('is-active'));
+    const target = document.querySelector(`[data-service="${serviceId}"]`);
+    if (target) target.classList.add('is-active');
+    abrirGlanceServico(serviceId);
   });
 }
 
