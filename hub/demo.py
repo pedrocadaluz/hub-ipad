@@ -1,6 +1,9 @@
 ﻿from datetime import datetime, timedelta, timezone
 
 
+SUPABASE_PROJECTS = ('projeto-principal', 'projeto-dev')
+
+
 def demo_estado():
     now = datetime.now(timezone.utc).isoformat()
     return {
@@ -35,7 +38,7 @@ def demo_estado():
             {'id': 'github', 'nome': 'GitHub', 'status': 'ok', 'resumo': '2 PRs abertos; CI verde'},
             {'id': 'render', 'nome': 'Render', 'status': 'ok', 'resumo': '3 serviços ativos'},
             {'id': 'vercel', 'nome': 'Vercel', 'status': 'ok', 'resumo': 'Deploy concluído'},
-            {'id': 'supabase', 'nome': 'Supabase', 'status': 'aviso', 'resumo': '1 aviso de segurança'},
+            {'id': 'supabase', 'nome': 'Supabase', 'status': 'erro', 'resumo': '1 aviso em 2 projetos'},
         ]},
     }
 
@@ -51,7 +54,7 @@ def demo_detalhe_cota(id):
     return {'id': id, 'nome': nome, 'plano': plano, 'grupos': groups}
 
 
-def demo_detalhe_servico(id):
+def demo_detalhe_servico(id, projeto_ref=None):
     if id == 'github':
         return {'repos': [{'nome': 'loop-core', 'branch': 'main', 'ultimo_push_em': datetime.now(timezone.utc).isoformat(), 'prs_abertos': 2, 'ci': 'verde'}], 'prs': [{'titulo': 'Atualização de dependências', 'repo': 'loop-core', 'aberto_em': datetime.now(timezone.utc).isoformat(), 'ci': 'verde'}]}
     if id == 'render':
@@ -59,4 +62,9 @@ def demo_detalhe_servico(id):
     if id == 'vercel':
         return {'deploys': [{'projeto': 'loop-web', 'estado': 'Ready', 'em': datetime.now(timezone.utc).isoformat()}], 'log_build': ['Build concluído', 'Deploy publicado'], 'logs_privados': False}
     if id == 'supabase':
-        return {'projeto': 'Projeto de demonstração', 'status': 'saudavel', 'compute': 'Micro', 'ultima_migration': None, 'ultimo_backup': None, 'recursos': {'cpu_pct': 12, 'disco_pct': 18, 'ram_pct': 23, 'conexoes': [6, 60]}, 'servicos': {name: {'avisos': 0, 'erros': 0, 'serie': []} for name in ['postgres', 'edge_functions', 'auth', 'storage', 'realtime']}, 'avisos_seguranca': []}
+        projetos = [
+            {'ref': 'projeto-principal', 'nome': 'Projeto principal', 'status': 'erro'},
+            {'ref': 'projeto-dev', 'nome': 'Projeto dev', 'status': 'ok'},
+        ]
+        selecionado = next((project for project in projetos if project['ref'] == projeto_ref), projetos[0])
+        return {'projeto': selecionado['nome'], 'projeto_ref': selecionado['ref'], 'projetos_disponiveis': [{'ref': item['ref'], 'nome': item['nome']} for item in projetos], 'status': selecionado['status'], 'compute': 'Micro', 'ultima_migration': None, 'ultimo_backup': None, 'recursos': {'cpu_pct': 12, 'disco_pct': 18, 'ram_pct': 23, 'conexoes': [6, 60]}, 'servicos': {name: {'avisos': 0, 'erros': 0, 'serie': []} for name in ['postgres', 'edge_functions', 'auth', 'storage', 'realtime']}, 'avisos_seguranca': []}

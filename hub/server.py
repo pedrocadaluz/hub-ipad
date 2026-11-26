@@ -123,7 +123,14 @@ def criar(config, store, demo=False, collector=None):
                 if key not in ('github', 'render', 'vercel', 'supabase'):
                     self._send(404, {'erro': 'Detalhe não encontrado.'})
                 else:
-                    value = demo_data.demo_detalhe_servico(key) if demo else self._detalhe_servico(key, privacy['logs'])
+                    project_ref = query.get('projeto', [None])[0] if key == 'supabase' else None
+                    if key == 'supabase':
+                        supabase = self._supabase_adapter()
+                        available_refs = demo_data.SUPABASE_PROJECTS if demo else (supabase.project_refs if supabase else [])
+                        if project_ref and project_ref not in available_refs:
+                            self._send(404, {'erro': 'Projeto Supabase não encontrado.'})
+                            return
+                    value = demo_data.demo_detalhe_servico(key, project_ref) if demo else self._detalhe_servico(key, privacy['logs'], project_ref)
                     if key in ('render', 'vercel') and not privacy['logs']:
                         if 'logs' in value: value['logs'] = None
                         if 'log_build' in value: value['log_build'] = None
@@ -179,11 +186,14 @@ def criar(config, store, demo=False, collector=None):
         def _github_adapter(self):
             return next((a for a in collector.adapters if a.id == 'github'), None) if collector else None
 
-        def _detalhe_servico(self, key, reveal_logs):
+        def _supabase_adapter(self):
+            return next((a for a in collector.adapters if a.id == 'supabase'), None) if collector else None
+
+        def _detalhe_servico(self, key, reveal_logs, project_ref=None):
             adapter = next((a for a in collector.adapters if a.id == key), None) if collector else None
             if adapter and hasattr(adapter, 'detalhe'):
                 try:
-                    value = adapter.detalhe(key, revelado=reveal_logs)
+                    value = adapter.detalhe(project_ref or key, revelado=reveal_logs)
                     if not reveal_logs and isinstance(value, dict):
                         if 'logs' in value: value['logs'] = None
                         if 'log_build' in value: value['log_build'] = None

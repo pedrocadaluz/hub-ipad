@@ -90,6 +90,75 @@ def test_estado_reflete_ci_vermelho_do_github(tmp_path):
         server.server_close()
 
 
+def _supabase_fixture(url, headers):
+    from urllib.parse import urlparse
+    path = urlparse(url).path
+    parts = path.split('/projects/', 1)[1].split('/')
+    ref = parts[0]
+    projects = {
+        'proj-dev-demo': {'ref': ref, 'name': 'Projeto de desenvolvimento', 'status': 'ACTIVE_HEALTHY', 'compute': 'micro'},
+        'proj-prod-demo': {'ref': ref, 'name': 'Projeto de produção', 'status': 'ACTIVE_UNHEALTHY', 'compute': 'micro'},
+    }
+    endpoint = '/'.join(parts[1:])
+    if not endpoint: value = projects[ref]
+    elif endpoint == 'health': value = []
+    elif endpoint == 'advisors/security': value = {'lints': []}
+    elif endpoint == 'database/backups': value = {'backups': []}
+    elif endpoint == 'database/migrations': value = []
+    elif endpoint == 'config/disk/util': value = {'metrics': {}}
+    elif endpoint == 'analytics/endpoints/metrics': value = ''
+    else: raise AssertionError(path)
+    return 200, value
+
+
+def _supabase_server(tmp_path):
+    from hub.adapters.supabase import SupabaseAdapter
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='qr-demo-token', senha='pw', data_dir=tmp_path)
+    adapter = SupabaseAdapter(token='fake-token', project_refs=['proj-dev-demo', 'proj-prod-demo'], fetch=_supabase_fixture)
+    collector = SimpleNamespace(adapters=[adapter], definir_cliente_conectado=lambda conectado: None)
+    server = criar(config, Store(), collector=collector)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    _, cookie, _ = request(server, '/?t=qr-demo-token')
+    return server, cookie.split(';')[0]
+
+
+def test_detalhe_projeto_por_ref(tmp_path):
+    server, session = _supabase_server(tmp_path)
+    try:
+        status, _, body = request(server, '/api/detalhe/servico/supabase?projeto=proj-prod-demo', session)
+        detail = json.loads(body)
+        assert status == 200
+        assert detail['projeto_ref'] == 'proj-prod-demo'
+        assert detail['projetos_disponiveis'] == [
+            {'ref': 'proj-dev-demo', 'nome': 'Projeto de desenvolvimento'},
+            {'ref': 'proj-prod-demo', 'nome': 'Projeto de produção'},
+        ]
+        assert detail['projeto'] == 'Projeto de produção'
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_ref_desconhecido_404(tmp_path):
+    server, session = _supabase_server(tmp_path)
+    try:
+        status, _, _ = request(server, '/api/detalhe/servico/supabase?projeto=ref-inventada', session)
+        assert status == 404
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_supabase_sem_ref_abre_primeiro_projeto(tmp_path):
+    server, session = _supabase_server(tmp_path)
+    try:
+        status, _, body = request(server, '/api/detalhe/servico/supabase', session)
+        detail = json.loads(body)
+        assert status == 200
+        assert detail['projeto_ref'] == 'proj-dev-demo'
+    finally:
+        server.shutdown(); server.server_close()
+
+
 def test_token_do_qr_gera_cookie(tmp_path):
     server, _ = setup_server(tmp_path)
     try:
@@ -169,12 +238,15 @@ def test_todos_os_detalhes_demo_cobrem_o_contrato(tmp_path):
             'github': {'repos', 'prs'},
             'render': {'servicos', 'deploys', 'logs', 'logs_privados'},
             'vercel': {'deploys', 'log_build', 'logs_privados'},
-            'supabase': {'projeto', 'status', 'compute', 'ultima_migration', 'ultimo_backup', 'recursos', 'servicos', 'avisos_seguranca'},
+            'supabase': {'projeto', 'projeto_ref', 'projetos_disponiveis', 'status', 'compute', 'ultima_migration', 'ultimo_backup', 'recursos', 'servicos', 'avisos_seguranca'},
         }
         for service, keys in expected.items():
             status, _, body = request(server, f'/api/detalhe/servico/{service}', session)
             assert status == 200
             assert keys <= json.loads(body).keys()
+        supabase_demo = json.loads(request(server, '/api/detalhe/servico/supabase', session)[2])
+        assert [item['ref'] for item in supabase_demo['projetos_disponiveis']] == ['projeto-principal', 'projeto-dev']
+        assert json.loads(request(server, '/api/detalhe/servico/supabase?projeto=projeto-dev', session)[2])['projeto_ref'] == 'projeto-dev'
         estado = json.loads(request(server, '/api/estado', session)[2])
         assert all(item['status'] != 'sem_dados' for item in estado['servicos']['valor'])
         render = json.loads(request(server, '/api/detalhe/servico/render', session)[2])
