@@ -1,7 +1,46 @@
 ﻿from datetime import datetime, timedelta, timezone
 
 
+import json
+from pathlib import Path
+
+
 SUPABASE_PROJECTS = ('projeto-principal', 'projeto-dev')
+_GITHUB_DEMO_ROWS = (
+    ('demo/portal-corretor', False, 12), ('demo/app-cliente', True, 180),
+    ('demo/crm-backend', True, 1440), ('demo/site-institucional', False, 5760),
+    ('demo/hub', True, 5), ('demo/gateway-pagamento', True, 8640),
+    ('demo/documentos-pdf', False, 10080), ('demo/analytics-worker', True, 20160),
+    ('demo/landing-vendas', False, 30240), ('demo/contratos-api', True, 43200),
+    ('demo/notificacoes-bot', False, 86400), ('demo/design-tokens', False, 129600),
+)
+
+
+def demo_github_catalogo():
+    now = datetime.now(timezone.utc)
+    repos = [
+        {'nome': name, 'privado': private, 'ultimo_push_em': (now - timedelta(minutes=minutes)).isoformat()}
+        for name, private, minutes in _GITHUB_DEMO_ROWS
+    ]
+    return sorted(repos, key=lambda repo: repo['ultimo_push_em'], reverse=True)
+
+
+def demo_github_lista(selecao=None):
+    repos = demo_github_catalogo()
+    selecionados = {repo['nome'] for repo in repos[:5]} if selecao is None else set(selecao)
+    return {
+        'repos': [{**repo, 'selecionado': repo['nome'] in selecionados} for repo in repos],
+        'total': len(repos),
+        'limite_selecao': 30,
+    }
+
+
+def _fixture_prisma(nome):
+    path = Path(__file__).resolve().parents[2] / 'frontend' / 'web' / 'demo' / f'{nome}.json'
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
 
 
 def demo_estado():
@@ -54,12 +93,35 @@ def demo_detalhe_cota(id):
     return {'id': id, 'nome': nome, 'plano': plano, 'grupos': groups}
 
 
-def demo_detalhe_servico(id, projeto_ref=None):
+def demo_detalhe_servico(id, projeto_ref=None, github_selection=None):
     if id == 'github':
+        fixture = _fixture_prisma('github')
+        if fixture:
+            if github_selection is not None:
+                selecionados = set(github_selection)
+                existentes = {repo['nome']: repo for repo in fixture['repos']}
+                fixture['repos'] = []
+                for catalogo in demo_github_catalogo():
+                    if catalogo['nome'] not in selecionados:
+                        continue
+                    nome = catalogo['nome'].rsplit('/', 1)[-1]
+                    fixture['repos'].append(existentes.get(nome, {
+                        'nome': nome, 'branch': 'main', 'ultimo_push_em': catalogo['ultimo_push_em'],
+                        'prs_abertos': 0, 'ci': 'sem',
+                    }))
+                nomes_detalhe = {repo['nome'] for repo in fixture['repos']}
+                fixture['prs'] = [pr for pr in fixture['prs'] if pr['repo'] in nomes_detalhe]
+            return fixture
         return {'repos': [{'nome': 'loop-core', 'branch': 'main', 'ultimo_push_em': datetime.now(timezone.utc).isoformat(), 'prs_abertos': 2, 'ci': 'verde'}], 'prs': [{'titulo': 'Atualização de dependências', 'repo': 'loop-core', 'aberto_em': datetime.now(timezone.utc).isoformat(), 'ci': 'verde'}]}
     if id == 'render':
+        fixture = _fixture_prisma('render')
+        if fixture:
+            return fixture
         return {'servicos': [{'nome': 'loop-api', 'estado': 'live', 'ultimo_deploy_em': datetime.now(timezone.utc).isoformat()}], 'deploys': [{'servico': 'loop-api', 'estado': 'succeeded', 'em': datetime.now(timezone.utc).isoformat()}], 'logs': ['Aplicação iniciada', 'Health check concluído'], 'logs_privados': False}
     if id == 'vercel':
+        fixture = _fixture_prisma('vercel')
+        if fixture:
+            return fixture
         return {'deploys': [{'projeto': 'loop-web', 'estado': 'Ready', 'em': datetime.now(timezone.utc).isoformat()}], 'log_build': ['Build concluído', 'Deploy publicado'], 'logs_privados': False}
     if id == 'supabase':
         projetos = [

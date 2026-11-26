@@ -1,8 +1,11 @@
 ﻿import http.client
 import json
 import threading
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from hub.server import criar
 from hub.server import tipo_conteudo
@@ -42,6 +45,94 @@ def test_sem_sessao_401(tmp_path):
 
 def test_svg_tem_mime_type_de_imagem():
     assert tipo_conteudo('.svg') == 'image/svg+xml'
+
+
+@pytest.mark.parametrize(('extensao', 'esperado'), [
+    ('.png', 'image/png'), ('.jpg', 'image/jpeg'), ('.woff2', 'font/woff2'),
+    ('.woff', 'font/woff'), ('.ico', 'image/vnd.microsoft.icon'),
+    ('.json', 'application/json; charset=utf-8'), ('.webp', 'image/webp'),
+])
+def test_tipo_conteudo_por_extensao(extensao, esperado):
+    assert tipo_conteudo(extensao) == esperado
+
+
+def test_estaticos_enviam_nosniff_e_cache_curto(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        conn = http.client.HTTPConnection('127.0.0.1', server.server_port)
+        conn.request('GET', '/demo/github.json', headers={'Cookie': cookie.split(';')[0]})
+        response = conn.getresponse(); response.read()
+        assert response.getheader('X-Content-Type-Options') == 'nosniff'
+        assert response.getheader('Cache-Control') == 'public, max-age=300'
+        assert response.getheader('Content-Type') == 'application/json; charset=utf-8'
+        conn.close()
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_demo_lista_repositorios(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        status, _, body = request(server, '/api/github/repositorios', cookie.split(';')[0])
+        result = json.loads(body)
+        assert status == 200
+        assert result['total'] == 12 and result['limite_selecao'] == 30
+        assert len(result['repos']) == 12
+        assert sum(repo['selecionado'] for repo in result['repos']) == 5
+        assert any(repo['privado'] for repo in result['repos'])
+        assert len({repo['ultimo_push_em'] for repo in result['repos']}) > 1
+        pushes = [datetime.fromisoformat(repo['ultimo_push_em']) for repo in result['repos']]
+        assert pushes == sorted(pushes, reverse=True)
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_demo_selecao_persiste(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        session = cookie.split(';')[0]
+        _, _, initial = request(server, '/api/github/repositorios', session)
+        names = [repo['nome'] for repo in json.loads(initial)['repos']]
+        chosen = names[5:7]
+        status, _, body = request(server, '/api/github/selecao', session, 'PUT', {'repos': chosen})
+        assert status == 200 and json.loads(body) == {'repos': chosen}
+        _, _, selected = request(server, '/api/github/repositorios', session)
+        result = json.loads(selected)
+        assert [repo['nome'] for repo in result['repos'] if repo['selecionado']] == chosen
+        detail = json.loads(request(server, '/api/detalhe/servico/github', session)[2])
+        assert len(detail['repos']) == len(chosen)
+        assert {repo['nome'] for repo in detail['repos']} == {name.rsplit('/', 1)[-1] for name in chosen}
+        too_many = [f'demo/repo-{index}' for index in range(31)]
+        assert request(server, '/api/github/selecao', session, 'PUT', {'repos': too_many})[0] == 400
+    finally:
+        server.shutdown(); server.server_close()
+
+
+def test_demo_server_tem_paridade_com_web_demo(tmp_path):
+    server, _ = setup_server(tmp_path)
+    try:
+        _, cookie, _ = request(server, '/?t=qr-demo-token')
+        session = cookie.split(';')[0]
+        request(server, '/api/privacidade', session, 'PUT', {'logs': True})
+        demo_path = Path(__file__).parents[2] / 'frontend' / 'web' / 'demo'
+        def conferir(backend, prisma):
+            if isinstance(prisma, dict):
+                assert isinstance(backend, dict) and backend.keys() == prisma.keys()
+                for key in prisma:
+                    conferir(backend[key], prisma[key])
+            elif isinstance(prisma, list):
+                assert isinstance(backend, list) and len(backend) == len(prisma)
+                for atual, esperado in zip(backend, prisma):
+                    conferir(atual, esperado)
+        for service in ('github', 'render', 'vercel'):
+            fixture = json.loads((demo_path / f'{service}.json').read_text(encoding='utf-8'))
+            result = json.loads(request(server, f'/api/detalhe/servico/{service}', session)[2])
+            conferir(result, fixture)
+    finally:
+        server.shutdown(); server.server_close()
 
 
 def test_rotas_de_selecao_github(tmp_path):
