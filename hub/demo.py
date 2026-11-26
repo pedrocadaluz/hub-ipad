@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 
 
 import json
@@ -55,10 +55,10 @@ def demo_estado():
         }},
         'cotas': {'estado': 'ok', 'atualizado_em': now, 'valor': {
             'provedores': [
-                {'id': 'claude', 'nome': 'Claude Code', 'plano': 'Max', 'rotulo': 'Janela de 5 h', 'pct': 62, 'estado': 'ok'},
-                {'id': 'codex', 'nome': 'Codex', 'plano': 'Plus', 'rotulo': 'Janela de sessão', 'pct': 45, 'estado': 'ok'},
-                {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Janela de sessão', 'pct': 12, 'estado': 'ok'},
-            ], 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'},
+                {'id': 'claude', 'nome': 'Claude Code', 'plano': 'Max', 'rotulo': 'Sess\u00e3o', 'pct': 6, 'reinicia_em': (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat(), 'estado': 'ok'},
+                {'id': 'codex', 'nome': 'Codex', 'plano': 'Plus', 'rotulo': 'Sess\u00e3o', 'pct': 35, 'reinicia_em': (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(), 'estado': 'ok'},
+                {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Sess\u00e3o, Gemini', 'pct': 12, 'reinicia_em': None, 'estado': 'ok'},
+            ], 'outras': {'rotulo': 'GPT, Gemini, Fable e outras', 'total': 3},
         }},
         'foco': {'estado': 'ok', 'atualizado_em': now, 'valor': {
             'titulo': 'Foco da semana: 23/11 (seg) a 29/11 (dom)',
@@ -84,13 +84,30 @@ def demo_estado():
 
 def demo_detalhe_cota(id):
     now = datetime.now(timezone.utc)
-    nomes = {'claude': ('Claude Code', 'Max'), 'codex': ('Codex', 'Plus'), 'antigravity': ('Antigravity', None), 'outras': ('Outras cotas', None)}
-    nome, plano = nomes[id]
-    groups = [{'titulo': 'Limites do plano', 'itens': [
-        {'nome': 'Sessão', 'pct': 62, 'reinicia_em': (now + timedelta(hours=4)).isoformat()},
-        {'nome': 'Semanal', 'pct': 47, 'reinicia_em': (now + timedelta(days=1)).isoformat()},
-    ]}]
-    return {'id': id, 'nome': nome, 'plano': plano, 'grupos': groups}
+    reset_5h = (now + timedelta(hours=4)).isoformat()
+    reset_day = (now + timedelta(days=1)).isoformat()
+    providers = {
+        'claude': {'id': 'claude', 'nome': 'Claude Code', 'plano': 'Max', 'estado': 'ok', 'grupos': [
+            {'titulo': 'Limites do plano', 'itens': [{'nome': 'Sess\u00e3o', 'pct': 6, 'reinicia_em': reset_5h}, {'nome': 'Semanal', 'pct': 48, 'reinicia_em': reset_day}]},
+            {'titulo': 'Fable', 'itens': [{'nome': 'Semanal', 'pct': 5, 'reinicia_em': reset_day}]},
+        ]},
+        'codex': {'id': 'codex', 'nome': 'Codex', 'plano': 'Plus', 'estado': 'ok', 'grupos': [
+            {'titulo': 'Limites do plano', 'itens': [{'nome': 'Sess\u00e3o', 'pct': 35, 'reinicia_em': reset_5h}, {'nome': 'Semanal', 'pct': 22, 'reinicia_em': reset_day}]},
+            {'titulo': 'GPT extra', 'itens': [{'nome': 'Semanal', 'pct': 4, 'reinicia_em': reset_day}]},
+        ]},
+        'antigravity': {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'estado': 'ok', 'grupos': [
+            {'titulo': 'Modelos Gemini', 'itens': [{'nome': 'Sess\u00e3o', 'pct': 12, 'reinicia_em': None}, {'nome': 'Semanal', 'pct': 30, 'reinicia_em': reset_day}]},
+            {'titulo': 'Modelos Claude e GPT', 'itens': [{'nome': 'Semanal', 'pct': 8, 'reinicia_em': reset_day}]},
+        ]},
+    }
+    if id == 'outras':
+        extra_groups = []
+        for provider_id in ('claude', 'codex', 'antigravity'):
+            provider = providers[provider_id]
+            for group in provider['grupos'][1:]:
+                extra_groups.append({'titulo': f"{provider['nome']} \u00b7 {group['titulo']}", 'itens': group['itens']})
+        return {'id': 'outras', 'nome': 'Outras cotas', 'estado': 'ok' if extra_groups else 'sem_dados', 'grupos': extra_groups}
+    return providers[id]
 
 
 def demo_detalhe_servico(id, projeto_ref=None, github_selection=None):

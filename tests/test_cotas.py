@@ -1,4 +1,4 @@
-﻿import json
+import json
 import io
 import subprocess
 import sys
@@ -15,7 +15,7 @@ from hub.statusline import hub_statusline
 
 def test_claude_statusline_stale_e_sem_dados(tmp_path):
     path = tmp_path / 'rates.json'
-    adapter = ClaudeQuotaAdapter(path=path)
+    adapter = ClaudeQuotaAdapter(path=path, initial_delay_s=999)
     assert adapter.coletar()['estado'] == 'sem_dados'
     path.write_text(json.dumps({'atualizado_em': (datetime.now(timezone.utc) - timedelta(minutes=16)).isoformat(), 'limites': []}))
     assert adapter.coletar()['estado'] == 'velho'
@@ -40,11 +40,12 @@ def test_adaptadores_de_cota_expoem_provedor_padronizado(tmp_path):
     sessions = tmp_path / 'codex'
     sessions.mkdir()
     (sessions / 'session.jsonl').write_text(json.dumps({'payload': {'info': {'rate_limits': {'primary': {'used_percent': 35}}}}}) + '\n')
-    codex = CodexQuotaAdapter(root=sessions).coletar()['provedores'][0]
+    codex = CodexQuotaAdapter(root=sessions, initial_delay_s=999).coletar()
+    codex = codex['valor']['provedores'][0]
     assert {'id', 'nome', 'plano', 'rotulo', 'pct', 'estado'} <= codex.keys()
     claude_path = tmp_path / 'claude.json'
     claude_path.write_text(json.dumps({'atualizado_em': datetime.now(timezone.utc).isoformat(), 'limites': [{'nome': 'Sessão', 'pct': 62}]}), encoding='utf-8')
-    claude = ClaudeQuotaAdapter(path=claude_path).coletar()['provedores'][0]
+    claude = ClaudeQuotaAdapter(path=claude_path, initial_delay_s=999).coletar()['valor']['provedores'][0]
     assert claude['nome'] == 'Claude Code'
     assert claude['rotulo'] == 'Sessão'
     assert {'id', 'nome', 'plano', 'rotulo', 'pct', 'estado'} <= claude.keys()
@@ -92,3 +93,110 @@ def test_statusline_le_saida_anterior_de_arquivo_argumentado(monkeypatch, tmp_pa
     hub_statusline.main(['--anterior', str(previous)])
 
     assert output.getvalue().strip() == 'uso anterior: 42%'
+
+
+def test_codex_ignora_eventos_nulos_e_aceita_limite_secundario_nulo():
+    assert extrair_limites(json.dumps({'payload': {'info': None}})) is None
+    assert extrair_limites(json.dumps({'payload': {'info': {'rate_limits': {'primary': None, 'secondary': {'used_percent': 33, 'resets_at': 2000000000}}}}})) == {
+        'semanal': {'pct': 33.0, 'reinicia_em': '2033-05-18T03:33:20+00:00'}
+    }
+
+
+def test_codex_prefere_ultimo_evento_com_limites_validos(tmp_path):
+    from hub.adapters.codex_quota import CodexQuotaAdapter
+    sessions = tmp_path / 'sessions'; sessions.mkdir()
+    path = sessions / 'eventos.jsonl'
+    path.write_text('\n'.join([
+        json.dumps({'payload': {'info': None}}),
+        json.dumps({'payload': {'info': {'rate_limits': {'primary': {'used_percent': 22}}}}}),
+        json.dumps({'payload': {'info': None}}),
+    ]), encoding='utf-8')
+    adapter = CodexQuotaAdapter(root=sessions, initial_delay_s=999)
+    assert adapter._fallback_logs()['limites']['sessao']['pct'] == 22
+
+
+def test_foco_adaptador_separa_estado_do_valor(tmp_path):
+    path = tmp_path / 'foco.md'
+    path.write_text('\n'.join(['# Foco', '## Semana', '- Entrega']), encoding='utf-8')
+    result = FocoAdapter(path=path).coletar()
+    assert result == {'estado': 'ok', 'valor': {'titulo': 'Foco', 'semana': '', 'secoes': [{'titulo': 'Semana', 'itens': [{'texto': 'Entrega', 'subitens': []}]}]}}
+
+
+def test_comando_claude_mapeia_plano_janelas_e_limites_por_modelo():
+    from hub.adapters.claude_quota import analisar_claude
+    response = {'type': 'control_response', 'response': {'request_id': 'hub-usage', 'response': {
+        'subscription_type': 'max', 'rate_limits': {
+            'five_hour': {'utilization': 6, 'resets_at': '2030-01-01T00:00:00Z'},
+            'seven_day': {'utilization': 48, 'resets_at': '2030-01-07T00:00:00Z'},
+            'model_scoped': [{'display_name': 'Fable', 'utilization': 5, 'resets_at': '2030-01-02T00:00:00Z'}]}}}}
+    result = analisar_claude(json.dumps(response))
+    assert result['plano'] == 'Max'
+    assert result['grupos'][0]['itens'][0]['pct'] == 6
+    assert result['grupos'][1] == {'titulo': 'Fable', 'itens': [{'nome': 'Semanal', 'pct': 5, 'reinicia_em': '2030-01-02T00:00:00Z'}]}
+
+
+def test_comando_codex_lida_com_resposta_vazia_e_limites_extras():
+    from hub.adapters.codex_quota import analisar_codex
+    response = {'id': 2, 'result': {'rateLimits': {'limitId': 'base', 'limitName': None, 'planType': 'plus',
+        'primary': {'usedPercent': 31, 'resetsAt': 2000000000}, 'secondary': None},
+        'rateLimitsByLimitId': {'base': {'limitName': None, 'primary': {'usedPercent': 31}, 'secondary': None},
+                                'fable': {'limitName': 'Fable', 'primary': None, 'secondary': {'usedPercent': 9}}}}}
+    result = analisar_codex(json.dumps(response))
+    assert result['limites']['sessao']['pct'] == 31
+    assert result['extras'][0]['limit_name'] == 'Fable'
+    assert result['plano'] == 'Plus'
+
+
+def test_comando_antigravity_converte_remaining_fraction_e_reset_zero():
+    from hub.adapters.agy_quota import analisar_antigravity
+    response = {'command': {'data': {'groups': [
+        {'name': 'Gemini Models', 'buckets': [{'id': 'gem', 'name': 'Gemini', 'window': '5h', 'remaining_fraction': 0.88, 'reset_time': '1970-01-01T00:00:00Z'}]},
+        {'name': 'Claude and GPT models', 'buckets': [{'id': 'claude', 'name': 'Claude', 'window': 'weekly', 'remaining_fraction': 0.5, 'reset_time': '2030-01-01T00:00:00Z'}]},
+    ]}}}
+    result = analisar_antigravity(json.dumps(response))
+    assert result['grupos'][0]['titulo'] == 'Modelos Gemini'
+    assert result['grupos'][0]['itens'][0]['pct'] == 12
+    assert result['grupos'][0]['itens'][0]['reinicia_em'] is None
+    assert result['grupos'][1]['titulo'] == 'Modelos Claude e GPT'
+
+
+def test_fixtures_de_protocolo_dos_comandos_oficiais():
+    from pathlib import Path
+    from hub.adapters.claude_quota import analisar_claude
+    from hub.adapters.codex_quota import analisar_codex
+    from hub.adapters.agy_quota import analisar_antigravity
+    fixtures = Path(__file__).parent / 'fixtures'
+    claude = analisar_claude((fixtures / 'claude_usage.jsonl').read_text(encoding='utf-8'))
+    codex = analisar_codex((fixtures / 'codex_app_server.jsonl').read_text(encoding='utf-8'))
+    agy = analisar_antigravity((fixtures / 'antigravity_usage.json').read_text(encoding='utf-8'))
+    assert claude['grupos'][1]['titulo'] == 'Fable'
+    assert codex['extras'][0]['limit_name'] == 'Fable'
+    assert agy['grupos'][0]['itens'][0]['pct'] == 12
+
+
+def test_subprocess_encerrado_apos_resposta_parcial_no_timeout(monkeypatch):
+    from subprocess import TimeoutExpired
+    from hub.adapters.claude_quota import ClaudeQuotaAdapter
+    payload = json.dumps({'type': 'control_response', 'response': {'request_id': 'hub-usage', 'response': {
+        'subscription_type': 'max', 'rate_limits': {'five_hour': {'utilization': 6}}}}})
+    calls = {}
+    class Process:
+        returncode = None
+        def communicate(self, input=None, timeout=None):
+            if input is not None: calls['stdin'] = input
+            calls.setdefault('timeouts', []).append(timeout)
+            raise TimeoutExpired('claude', timeout, output=payload.encode())
+        def poll(self): return None if not calls.get('killed') else -9
+        def kill(self): calls['killed'] = True
+    def popen(args, **kwargs):
+        calls['args'] = args; calls['kwargs'] = kwargs
+        return Process()
+    monkeypatch.setattr('subprocess.Popen', popen)
+    adapter = ClaudeQuotaAdapter()
+    adapter._executar()
+    assert adapter._result['grupos'][0]['itens'][0]['pct'] == 6
+    assert calls['args'][0] == 'claude'
+    assert calls['kwargs']['shell'] is False
+    assert calls['timeouts'][0] == adapter.timeout_s
+    assert 'get_usage' in calls['stdin']
+    assert calls['killed'] is True

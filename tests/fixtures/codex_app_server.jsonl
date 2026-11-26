@@ -1,0 +1,2 @@
+{"id":1,"result":{}}
+{"id":2,"result":{"rateLimits":{"limitId":"base","limitName":null,"planType":"plus","primary":{"usedPercent":31,"windowDurationMins":300,"resetsAt":2000000000},"secondary":null},"rateLimitsByLimitId":{"base":{"limitName":null,"primary":{"usedPercent":31,"windowDurationMins":300,"resetsAt":2000000000},"secondary":null},"fable":{"limitName":"Fable","primary":null,"secondary":{"usedPercent":9,"windowDurationMins":10080,"resetsAt":2000000100}}}}}

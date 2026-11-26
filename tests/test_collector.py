@@ -1,4 +1,4 @@
-﻿import time
+import time
 
 from hub.collector import Collector
 from hub.state import Store
@@ -72,3 +72,26 @@ def test_timeout_nao_cria_threads_de_coleta_acumuladas():
     assert len(calls) == 1
     release.set()
     collector.parar()
+
+
+def test_coletor_separa_estado_do_payload_de_todos_adaptadores():
+    store = Store()
+    adapter = SampleAdapter('envelopado', lambda: {'estado': 'sem_dados', 'valor': {'itens': []}})
+    collector = Collector([adapter], store)
+    collector.iniciar()
+    assert wait_until(lambda: store.get('envelopado') is not None)
+    collector.parar()
+    block = store.get('envelopado')
+    assert block.estado == 'sem_dados'
+    assert block.valor == {'itens': []}
+
+
+def test_coletor_remove_estado_embutido_em_payload_legado():
+    store = Store()
+    adapter = SampleAdapter('legado', lambda: {'estado': 'ok', 'status': 'aviso', 'resumo': 'fixture'})
+    collector = Collector([adapter], store)
+    collector.iniciar()
+    assert wait_until(lambda: store.get('legado') is not None)
+    collector.parar()
+    assert store.get('legado').estado == 'ok'
+    assert store.get('legado').valor == {'status': 'aviso', 'resumo': 'fixture'}

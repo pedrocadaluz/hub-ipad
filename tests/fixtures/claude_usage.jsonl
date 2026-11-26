@@ -1,0 +1,1 @@
+{"type":"control_response","response":{"request_id":"hub-usage","response":{"subscription_type":"max","rate_limits":{"five_hour":{"utilization":6,"resets_at":"2030-01-01T00:00:00Z"},"seven_day":{"utilization":48,"resets_at":"2030-01-07T00:00:00Z"},"model_scoped":[{"display_name":"Fable","utilization":5,"resets_at":"2030-01-02T00:00:00Z"}]}}}}

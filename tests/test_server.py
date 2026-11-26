@@ -1,4 +1,4 @@
-﻿import http.client
+import http.client
 import json
 import socket
 import threading
@@ -516,7 +516,12 @@ def test_todos_os_detalhes_demo_cobrem_o_contrato(tmp_path):
             status, _, body = request(server, f'/api/detalhe/cota/{provider}', session)
             detail = json.loads(body)
             assert status == 200
-            assert {'id', 'nome', 'plano', 'grupos'} <= detail.keys()
+            assert {'id', 'nome', 'estado', 'grupos'} <= detail.keys()
+            if provider != 'outras': assert 'plano' in detail
+        quotas = json.loads(request(server, '/api/estado', session)[2])['cotas']['valor']
+        assert quotas['outras']['total'] == 3
+        extras = json.loads(request(server, '/api/detalhe/cota/outras', session)[2])
+        assert [group['titulo'] for group in extras['grupos']] == ['Claude Code \u00b7 Fable', 'Codex \u00b7 GPT extra', 'Antigravity \u00b7 Modelos Claude e GPT']
         expected = {
             'github': {'repos', 'prs'},
             'render': {'servicos', 'deploys', 'logs', 'logs_privados'},
@@ -574,3 +579,54 @@ def test_demo_fixture_usa_arquivos_do_repositorio(monkeypatch, tmp_path):
     external.write_text('{"fonte":"externa"}', encoding='utf-8')
     monkeypatch.setattr(demo_data, '__file__', str(repo / 'hub' / 'demo.py'))
     assert _fixture_prisma('github') == {'fonte': 'repo'}
+
+
+def test_estado_pelo_coletor_bate_com_contrato(tmp_path, monkeypatch):
+    import time
+    from types import SimpleNamespace
+    from hub.adapters.pc import PCAdapter
+    from hub.adapters.claude_quota import ClaudeQuotaAdapter
+    from hub.adapters.codex_quota import CodexQuotaAdapter
+    from hub.adapters.agy_quota import AntigravityQuotaAdapter
+    from hub.adapters.foco import FocoAdapter
+    from hub.collector import Collector
+    from hub.state import Store
+
+    class FakePsutil:
+        def cpu_times(self): return SimpleNamespace(user=10, system=2, idle=30)
+        def virtual_memory(self): return SimpleNamespace(percent=50, used=2**30, total=2**31)
+        def net_if_stats(self): return {'eth0': SimpleNamespace(isup=True)}
+        def net_io_counters(self, pernic=True): return {'eth0': SimpleNamespace(bytes_recv=100, bytes_sent=50)}
+        def disk_usage(self, path): return SimpleNamespace(percent=45)
+        def sensors_battery(self): return None
+    pc = PCAdapter(intervalo_s=10); pc._psutil = FakePsutil(); pc._monotonic = lambda: 100.0
+
+    class ClaudeFixture(ClaudeQuotaAdapter):
+        def _current(self): return {'plano': 'Max', 'grupos': [{'titulo': 'Limites do plano', 'itens': [{'nome': 'S' + chr(101) + 'ss' + chr(227) + 'o', 'pct': 6, 'reinicia_em': None}]}]}
+    class CodexFixture(CodexQuotaAdapter):
+        def _current(self): return {'plano': 'Plus', 'limites': {'sessao': {'pct': 31, 'reinicia_em': None}, 'semanal': None}, 'extras': []}
+    class AgyFixture(AntigravityQuotaAdapter):
+        def _current(self): return {'grupos': [{'titulo': 'Modelos Gemini', 'itens': [{'nome': 'S' + chr(101) + 'ss' + chr(227) + 'o', 'pct': 12, 'reinicia_em': None}]}]}
+    class ServiceFixture:
+        def __init__(self, id): self.id = id; self.intervalo_s = 10; self.timeout_s = 1; self.remoto = False
+        def coletar(self): return {'estado': 'ok', 'status': 'ok', 'resumo': 'Fixture local'}
+    focus_path = tmp_path / 'foco.md'; focus_path.write_text('\n'.join(['# Semana', '## Prioridades', '- Entrega']), encoding='utf-8')
+    adapters = [pc, ClaudeFixture(), CodexFixture(initial_delay_s=999), AgyFixture(initial_delay_s=999), FocoAdapter(focus_path), *[ServiceFixture(name) for name in ('github', 'render', 'vercel', 'supabase')]]
+    store = Store(); collector = Collector(adapters, store); collector.iniciar()
+    config = SimpleNamespace(host='127.0.0.1', port=0, token='qr-demo-token', senha='pw', data_dir=tmp_path)
+    server = criar(config, store, collector=collector)
+    thread = threading.Thread(target=server.serve_forever, daemon=True); thread.start()
+    try:
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and store.get('foco') is None: time.sleep(.01)
+        _, cookie, _ = request(server, '/?t=qr-demo-token'); session = cookie.split(';')[0]
+        status, _, body = request(server, '/api/estado', session); value = json.loads(body)
+        assert status == 200
+        assert value['foco']['valor']['secoes'][0]['itens'][0]['texto'] == 'Entrega'
+        assert 'estado' not in value['foco']['valor']
+        providers = {item['id']: item for item in value['cotas']['valor']['provedores']}
+        assert providers['claude']['pct'] == 6 and providers['codex']['pct'] == 31 and providers['antigravity']['pct'] == 12
+        assert len(value['pc']['valor']['internet']['hist_down']) == 60
+        assert value['servicos']['valor'][0]['resumo'] == 'Fixture local'
+    finally:
+        collector.parar(); server.shutdown(); server.server_close()

@@ -72,7 +72,13 @@ class Collector:
             else:
                 value = result[0][1]
                 state = value.get('estado', 'ok') if isinstance(value, dict) else 'ok'
-                self.store.set(adapter.id, Bloco(state, _agora(), value, ttl_s=adapter.intervalo_s * 2.5))
+                if isinstance(value, dict) and set(value) == {'estado', 'valor'}:
+                    payload = value['valor']
+                elif isinstance(value, dict) and 'estado' in value:
+                    payload = {key: item for key, item in value.items() if key != 'estado'}
+                else:
+                    payload = value
+                self.store.set(adapter.id, Bloco(state, _agora(), payload, ttl_s=adapter.intervalo_s * 2.5))
                 falhas = 0
             intervalo = adapter.intervalo_s * (min(8, 2 ** (falhas - 1)) if falhas else 1)
             self._stop.wait(max(0, intervalo - (time.monotonic() - inicio)))

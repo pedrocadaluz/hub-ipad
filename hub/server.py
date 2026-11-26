@@ -247,7 +247,7 @@ def criar(config, store, demo=False, collector=None, qr_token_store=None, sessio
             from datetime import datetime, timezone
             pc = self._block('pc')
             providers = []
-            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Janela de 5 h'), ('codex_quota', 'codex', 'Codex', 'Janela de sessão'), ('agy_quota', 'antigravity', 'Antigravity', 'Janela de sessão')]
+            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Sess\u00e3o'), ('codex_quota', 'codex', 'Codex', 'Sess\u00e3o'), ('agy_quota', 'antigravity', 'Antigravity', 'Sess\u00e3o, Gemini')]
             for key, pid, name, label in provider_map:
                 block = self._block(key)
                 value = block['valor']
@@ -259,7 +259,7 @@ def criar(config, store, demo=False, collector=None, qr_token_store=None, sessio
                     providers.append({'id': pid, 'nome': name, 'plano': None, 'rotulo': label, 'pct': None, 'estado': block['estado']})
             quota_states = [p['estado'] for p in providers]
             cotas_state = 'ok' if 'ok' in quota_states else ('velho' if 'velho' in quota_states else 'sem_dados')
-            cotas = {'estado': cotas_state, 'atualizado_em': None, 'valor': {'provedores': providers, 'outras': {'rotulo': 'GPT, Gemini, Fable e outras'}}}
+            cotas = {'estado': cotas_state, 'atualizado_em': None, 'valor': {'provedores': providers, 'outras': {'rotulo': 'GPT, Gemini, Fable e outras', 'total': sum(max(0, len(item.get('grupos', [])) - 1) for item in (self._detalhe_cota('claude'), self._detalhe_cota('codex'), self._detalhe_cota('antigravity')))}}}
             foco = self._block('foco', {'titulo': '', 'semana': '', 'secoes': []})
             services = []
             for sid, name in [('github', 'GitHub'), ('render', 'Render'), ('vercel', 'Vercel'), ('supabase', 'Supabase')]:
@@ -272,10 +272,17 @@ def criar(config, store, demo=False, collector=None, qr_token_store=None, sessio
         def _detalhe_cota(self, key):
             adapter_id = {'claude':'claude_quota', 'codex':'codex_quota', 'antigravity':'agy_quota'}.get(key)
             adapter = next((a for a in collector.adapters if a.id == adapter_id), None) if collector else None
+            if key == 'outras':
+                groups = []
+                for quota_id, provider_name in [('claude', 'Claude Code'), ('codex', 'Codex'), ('antigravity', 'Antigravity')]:
+                    detail = self._detalhe_cota(quota_id)
+                    for group in detail.get('grupos', [])[1:]:
+                        groups.append({'titulo': f"{provider_name} \u00b7 {group['titulo']}", 'itens': group.get('itens', [])})
+                return {'id': 'outras', 'nome': 'Outras cotas', 'estado': 'ok' if groups else 'sem_dados', 'grupos': groups}
             if adapter and hasattr(adapter, 'detalhe'):
                 try: return adapter.detalhe(key)
                 except Exception: pass
-            return {'id': key, 'nome': key, 'plano': None, 'grupos': []}
+            return {'id': key, 'nome': key, 'plano': None, 'estado': 'sem_dados', 'grupos': []}
 
         def _github_adapter(self):
             return next((a for a in collector.adapters if a.id == 'github'), None) if collector else None

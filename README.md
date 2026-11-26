@@ -69,7 +69,7 @@ Se uma subchamada falhar, o detalhe mantém as outras seções; a seção afetad
 
 Claude Code pode gravar os percentuais e horários de reset enviados à statusline no arquivo `~/.claude/hub-rate-limits.json`. Para instalar o script, configure o comando da statusline do Claude Code para executar `python` com `hub/statusline/hub_statusline.py`, usando o caminho local da cópia do Hub. Se houver uma statusline anterior, passe o caminho de um arquivo existente com `--anterior`; o script lê somente esse arquivo e não executa comandos nem consulta variáveis de ambiente. O Hub persiste somente os limites, não o JSON de sessão.
 
-O adaptador do Codex lê incrementalmente os eventos de limite em `~/.codex/sessions`. Não grava nem exibe prompts ou conteúdo de sessão. Os limites do Antigravity ficam `sem_dados`: não há formato local ou API de consulta documentado pelo produto. Veja [docs/agy-cota.md](docs/agy-cota.md).
+O comando oficial do Codex fornece as cotas; eventos locais em `~/.codex/sessions` são usados como alternativa e o Hub não grava nem exibe prompts ou conteúdo de sessão.
 
 O foco semanal é entregue sempre que `HUB_FOCO_ARQUIVO` aponta para um arquivo legível; sem arquivo configurado ou legível, o estado é `sem_dados`. Logs de Render e Vercel começam ocultos e só são entregues quando a privacidade de logs é habilitada. As mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e a preferência de logs apenas em memória.
 
@@ -96,3 +96,13 @@ As respostas de serviços nos testes são fixtures inventadas. Os testes não fa
 ## Sessão do QR e rede local
 
 O token permanece na URL do QR para permitir abrir o Hub pela Tela de Início do iPad. O risco aceito é que ele fique visível no QR e no histórico do navegador do iPad do dono; use o Hub em uma rede que permita comunicação local entre o computador e o iPad. Gerar um novo QR invalida o token anterior e todas as sessões ativas. Cada sessão expira em 30 dias e o servidor mantém no máximo 50 sessões simultâneas.
+
+## Consulta local de cotas
+
+Claude Code, Codex e Antigravity são consultados pelos comandos oficiais em subprocessos locais, sem shell, com tempo limite e atualização em segundo plano. Claude Code e Codex atualizam no máximo a cada 5 minutos; Antigravity, a cada 10 minutos. Se o comando não estiver disponível ou falhar, a cota aparece como `sem_dados`; statusline do Claude e eventos locais do Codex continuam como alternativa quando existem dados recentes. A saída dos comandos nunca fica em log.
+
+- Claude Code: consulta `get_usage` via stream JSON e mantém statusline local como alternativa.
+- Codex: consulta `account/rateLimits/read` pelo `codex app-server --stdio`; eventos de sessão são somente alternativa local.
+- Antigravity: executa `agy -p /usage --output-format json`.
+
+`GET /api/estado` devolve `cotas.valor.provedores` e `cotas.valor.outras.total`. Os detalhes seguem os grupos de limites dos provedores; `/api/detalhe/cota/outras` lista os grupos adicionais, prefixados pelo provedor.
