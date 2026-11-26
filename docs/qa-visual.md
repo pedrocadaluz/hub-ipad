@@ -26,6 +26,10 @@ Todos os 8 glances interativos (3 provedores de IA + Outras Cotas + 4 serviços)
 | Fontes locais OFL | Conforme | Inter e IBM Plex Mono em formato WOFF2 carregadas de `web/fonts/` |
 | Algarismos tabulares | Conforme | `font-feature-settings: "tnum"` e `font-variant-numeric: tabular-nums` aplicados |
 | SVG puro sem dependências | Conforme | Todos os anéis, sparklines e logos desenhados em SVG puro inline |
+| PWA e WebApp iOS | Conforme | Meta tags `apple-mobile-web-app-*`, `viewport-fit=cover` e `theme-color #14110F` |
+| Ícone da Tela de Início | Conforme | `apple-touch-icon` 180x180 em PNG com o "h" em branco quente sobre `#14110F` |
+| Bloqueio de zoom e arrasto | Conforme | `user-select: none`, `touch-action: manipulation` e `overscroll-behavior: none` |
+| Tratamento 401 (Sessão expirada) | Conforme | Overlay escuro discreto orientando a reescanear o QR code no PC |
 
 ---
 

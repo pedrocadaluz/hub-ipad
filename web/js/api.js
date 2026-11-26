@@ -25,7 +25,7 @@ export async function buscarEstado() {
     const res = await fetch('/api/estado', { cache: 'no-store' });
     if (!res.ok) {
       if (res.status === 401) {
-        console.warn('Sessão não autorizada ou expirada na API');
+        return { sucesso: false, erro: 'sessao_expirada', status: 401 };
       }
       throw new Error(`HTTP ${res.status}`);
     }

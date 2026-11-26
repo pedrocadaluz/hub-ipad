@@ -31,6 +31,35 @@ window.abrirGlanceCota = abrirGlanceCota;
 window.abrirGlanceFoco = abrirGlanceFoco;
 window.abrirGlanceServico = abrirGlanceServico;
 
+export function mostrarSessaoExpirada(mostrar = true) {
+  let overlay = document.getElementById('session-expired-overlay');
+  if (mostrar) {
+    if (!overlay) {
+      overlay = document.createElement('div');
+      overlay.id = 'session-expired-overlay';
+      overlay.className = 'session-expired-overlay';
+      overlay.innerHTML = `
+        <div class="session-expired-card">
+          <div class="session-expired-icon">
+            <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+            </svg>
+          </div>
+          <div class="session-expired-title">Sessão expirada</div>
+          <div class="session-expired-desc">Escaneie o QR code no PC de novo.</div>
+        </div>
+      `;
+      const app = document.getElementById('app');
+      if (app) app.appendChild(overlay);
+    }
+    overlay.style.display = 'flex';
+  } else {
+    if (overlay) overlay.style.display = 'none';
+  }
+}
+window.mostrarSessaoExpirada = mostrarSessaoExpirada;
+
 async function atualizarEstado() {
   const res = await buscarEstado();
 
@@ -38,10 +67,17 @@ async function atualizarEstado() {
   const statusLabel = document.getElementById('header-status-label');
 
   if (!res.sucesso) {
+    if (res.status === 401 || res.erro === 'sessao_expirada') {
+      mostrarSessaoExpirada(true);
+      return;
+    }
+    mostrarSessaoExpirada(false);
     if (statusDot) statusDot.className = 'status-dot warn';
     if (statusLabel) statusLabel.textContent = 'RECONECTANDO';
     return;
   }
+
+  mostrarSessaoExpirada(false);
 
   estadoAtual = res.dados;
 
@@ -117,5 +153,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (params.get('edit') === '1') {
     const btnLayout = document.getElementById('btn-layout');
     if (btnLayout) btnLayout.click();
+  }
+
+  // Se houver parâmetro ?expirado=1 ou ?expired=1 na URL, exibe tela de sessão expirada para QA
+  if (params.get('expirado') === '1' || params.get('expired') === '1') {
+    mostrarSessaoExpirada(true);
   }
 });
