@@ -1,4 +1,4 @@
-﻿# Hub iPad
+# Hub iPad
 
 Painel local de monitoramento para abrir no Safari do iPad. O servidor Python coleta dados do computador e, quando configuradas, cotas e resumos de serviços. O iPad conversa somente com o computador na rede local.
 

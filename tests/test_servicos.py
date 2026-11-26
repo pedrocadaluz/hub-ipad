@@ -95,3 +95,24 @@ def test_trunca_texto_longo_com_reticencias():
     value = ApiAdapter.truncar('x' * 200, 80)
     assert len(value) == 80
     assert value.endswith('...')
+def test_supabase_usa_metricas_gerenciamento_inventadas():
+    fixture = 'node_memory_MemTotal_bytes 1000\nnode_memory_MemAvailable_bytes 730\npgbouncer_pools_client_active_connections{database=\"app\",user=\"app\"} 6\npgbouncer_config_max_client_connections 60\n'
+    def fetch(url, headers):
+        if url.endswith('/analytics/endpoints/metrics'): return 200, fixture
+        if url.endswith('/health'): return 200, []
+        if url.endswith('/advisors/security'): return 200, {'lints': []}
+        if url.endswith('/database/backups'): return 200, {'backups': [{'inserted_at': '2026-11-20T00:00:00Z'}]}
+        if url.endswith('/database/migrations'): return 200, [{'version': '202611190101'}]
+        if url.endswith('/config/disk/util'): return 200, {'metrics': {'fs_size_bytes': 100, 'fs_used_bytes': 42, 'fs_avail_bytes': 58}}
+        return 200, {'name': 'Demo', 'status': 'ACTIVE_HEALTHY'}
+    result = SupabaseAdapter(token='inventado', project_refs=['proj-demo'], fetch=fetch).detalhe('proj-demo')
+    assert result['recursos'] == {'cpu_pct': None, 'disco_pct': 42, 'ram_pct': 27, 'conexoes': [6, 60]}
+    assert result['ultima_migration'] == '202611190101'
+    assert result['ultimo_backup'] == '2026-11-20T00:00:00Z'
+
+
+def test_supabase_calcula_cpu_com_duas_amostras():
+    from hub.adapters.supabase import calcular_cpu_pct
+    before = {'node_cpu_seconds_total': [({'cpu':'0', 'mode':'idle'}, 10), ({'cpu':'1', 'mode':'idle'}, 10)], 'node_cpu_online': [({}, 2)]}
+    after = {'node_cpu_seconds_total': [({'cpu':'0', 'mode':'idle'}, 14), ({'cpu':'1', 'mode':'idle'}, 15)], 'node_cpu_online': [({}, 2)]}
+    assert calcular_cpu_pct(before, after, 5) == 10

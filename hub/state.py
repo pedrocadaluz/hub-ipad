@@ -1,4 +1,6 @@
-﻿from dataclasses import dataclass
+from __future__ import annotations
+
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from threading import RLock
 from typing import Any, Callable

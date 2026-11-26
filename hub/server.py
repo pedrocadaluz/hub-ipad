@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from http.cookies import SimpleCookie
