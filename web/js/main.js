@@ -80,6 +80,16 @@ function atualizarInterface(dados) {
     if (target) target.classList.add('is-active');
     abrirGlanceServico(serviceId);
   });
+  // Se houver parâmetro ?glance= na URL, abre automaticamente (útil para QA e deep link)
+  const params = new URLSearchParams(window.location.search);
+  const glanceParam = params.get('glance');
+  if (glanceParam) {
+    if (['claude', 'codex', 'antigravity', 'outras'].includes(glanceParam)) {
+      abrirGlanceCota(glanceParam);
+    } else if (['github', 'render', 'supabase', 'vercel'].includes(glanceParam)) {
+      abrirGlanceServico(glanceParam);
+    }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
