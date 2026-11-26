@@ -1,0 +1,85 @@
+﻿# Hub iPad
+
+Painel local de monitoramento para abrir no Safari do iPad. O servidor Python coleta dados do computador e, quando configuradas, cotas e resumos de serviços. O iPad conversa somente com o computador na rede local.
+
+## Requisitos
+
+- Windows com Python 3.9 ou superior. Python 3.13 foi usado no desenvolvimento.
+- Rede privada compartilhada pelo computador e iPad.
+- Para as integrações, tokens pessoais com permissões apenas de leitura.
+
+## Instalar e iniciar
+
+Abra um terminal nesta pasta e rode:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m hub.launcher
+```
+
+Também é possível iniciar pelo `ligar-hub.bat`. Uma janela mostra o QR code e o endereço local. Escaneie o QR com a câmera do iPad e abra no Safari. Fechar a janela ou usar **Desligar** encerra o servidor. Sem atividade do iPad por 30 minutos, o launcher encerra sozinho. Se a porta padrão estiver ocupada, escolhe outra porta livre.
+
+O servidor recusa endereços IP públicos. Use uma rede marcada como privada no Windows. Em rede pública, o launcher avisa e sugere usar o hotspot do celular. Se o Firewall do Windows perguntar, permita acesso somente em redes privadas.
+
+## Modo de demonstração
+
+```powershell
+python -m hub.launcher --demo
+```
+
+O modo demonstração preenche o contrato da API com dados inventados e não consulta tokens nem serviços externos.
+
+## Tokens e projetos
+
+Os segredos ficam fora do repositório, em `%APPDATA%\hub-ipad\segredos.env`. Crie a pasta e o arquivo localmente, em UTF-8, e restrinja a leitura e escrita ao seu usuário do Windows. Nunca cole tokens em issues, commits ou exemplos públicos.
+
+Exemplo com valores fictícios:
+
+```dotenv
+HUB_GITHUB_TOKEN=COLOQUE_SEU_TOKEN_LOCAL
+HUB_RENDER_TOKEN=COLOQUE_SEU_TOKEN_LOCAL
+HUB_RENDER_OWNER_ID=ID_DO_WORKSPACE
+HUB_VERCEL_TOKEN=COLOQUE_SEU_TOKEN_LOCAL
+HUB_VERCEL_TEAM_ID=ID_DA_EQUIPE_SE_O_PROJETO_FOR_DE_EQUIPE
+HUB_SUPABASE_TOKEN=COLOQUE_SEU_TOKEN_LOCAL
+HUB_SUPABASE_PROJECTS=REF_DO_PROJETO_1,REF_DO_PROJETO_2
+HUB_FOCO_ARQUIVO=CAMINHO_LOCAL_DO_ARQUIVO_MARKDOWN
+```
+
+As variáveis de ambiente com esses mesmos nomes substituem os valores do arquivo. Sem token, cada integração mostra `sem_dados`. Uma credencial inválida ou sem permissão retorna erro curto, sem incluir token.
+
+Permissões mínimas sugeridas:
+
+- GitHub: Metadata read, Pull requests read e Checks read nos repositórios desejados.
+- Render: leitura de serviços e deploys. Para abrir logs, habilite leitura de logs e informe `HUB_RENDER_OWNER_ID`.
+- Vercel: acesso de leitura a deployments. Para recursos de equipe, informe `HUB_VERCEL_TEAM_ID`.
+- Supabase: Project Settings read, Advisors read, Migrations read, Backups read, Disk Config read e Logs read para métricas. Os endpoints usados são somente GET.
+
+Os adaptadores consultam APIs remotas apenas enquanto uma sessão QR está ativa. Resumos atualizam a cada 60 segundos; detalhes são consultados ao abrir e mantidos em cache por 30 segundos. Chamadas 429 recebem tentativas com recuo. GitHub usa ETag quando a API fornece o cabeçalho.
+
+A API de gestão do Supabase pode não oferecer CPU, memória e conexões no mesmo formato para todos os planos. O Hub preenche esses valores apenas quando as métricas correspondentes existem; caso contrário, devolve `null`. Uso de disco, saúde, avisos de segurança, histórico de migrations e backups usam endpoints documentados da API de gestão.
+
+## Cotas e privacidade
+
+Claude Code pode gravar os percentuais e horários de reset enviados à statusline no arquivo `~/.claude/hub-rate-limits.json`. Para instalar o script, configure o comando da statusline do Claude Code para executar `python` com `hub/statusline/hub_statusline.py`, usando o caminho local da cópia do Hub. Se já havia uma statusline, defina `HUB_STATUSLINE_ANTERIOR` com o comando anterior para que o script repasse sua saída. O Hub persiste somente os limites, não o JSON de sessão.
+
+O adaptador do Codex lê incrementalmente os eventos de limite em `~/.codex/sessions`. Não grava nem exibe prompts ou conteúdo de sessão. Os limites do Antigravity ficam `sem_dados`: não há formato local ou API de consulta documentado pelo produto. Veja [docs/agy-cota.md](docs/agy-cota.md).
+
+O foco semanal começa oculto e só é lido quando a privacidade é revelada. Logs de Render e Vercel também começam ocultos. Quando revelados, mensagens são mascaradas antes de sair do computador. O servidor mantém a sessão e o estado de privacidade apenas em memória.
+
+## API local
+
+- `GET /api/estado`: métricas, cotas, foco e resumo dos serviços.
+- `GET /api/detalhe/cota/{claude|codex|antigravity|outras}` e `GET /api/detalhe/servico/{github|render|vercel|supabase}`: detalhes sob demanda.
+- `GET/PUT /api/layout`: lê ou salva a ordem e visibilidade dos blocos em `%APPDATA%\hub-ipad\layout.json`.
+- `GET/PUT /api/privacidade`: controla revelação de foco e logs na sessão atual.
+
+A primeira visita precisa do token temporário do QR, que vira um cookie de sessão. As rotas recusam clientes que não estejam em endereços locais. O servidor não executa ações nos serviços conectados.
+
+## Testes
+
+```powershell
+python -m pytest -q
+```
+
+As respostas de serviços nos testes são fixtures inventadas. Os testes não fazem chamadas externas.
