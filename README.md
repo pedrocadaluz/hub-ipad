@@ -18,13 +18,17 @@ Painel local de monitoramento para abrir no Safari do iPad. O servidor Python co
 
 Fechar o painel mantém o serviço em segundo plano. Reabrir mostra seu estado atual. Dois painéis podem controlar o mesmo serviço; a trava impede serviços duplicados. **Gerar novo QR** pede confirmação e invalida os acessos anteriores.
 
+Para fixar o Hub na barra de tarefas: clique com o botão direito no atalho **Hub iPad** da Área de Trabalho, escolha **Mostrar mais opções** e **Fixar na barra de tarefas**. Também pode arrastar o atalho até a barra, se essa opção estiver disponível no seu Windows. O atalho abre diretamente `pythonw.exe`, sem terminal, com o ícone **h** do Hub. O painel e os atalhos compartilham a identidade `Hub.iPad.Painel` para agrupar a janela no ícone fixado.
+
+Se já tinha atalhos antigos, execute **Criar atalhos.bat** novamente: ele substitui os dois atalhos pelos novos. Desafixe o antigo ícone antes de fixar o novo. Se o Windows não permitir gravar a identidade do atalho, o script avisa e ainda cria os atalhos; nesse caso, o agrupamento pode ficar separado.
+
 Marque **Ligar junto com o Windows** para iniciar o serviço ao entrar na sua conta, sem abrir o painel. Desmarque para remover a inicialização automática. Se mover ou apagar a pasta do programa, remova essa opção antes e recrie os atalhos na nova pasta.
 
 O serviço fica ligado sem limite de inatividade por padrão. Opcionalmente, defina a variável de ambiente `HUB_OCIOSO_MIN` antes de iniciá-lo: `0` desativa o desligamento automático, `30` desliga após 30 minutos sem cliente. Essa opção vale para o novo serviço; o launcher antigo mantém seu comportamento.
 
 O link **Abrir pasta de dados** leva a `%APPDATA%\hub-ipad`. Ali ficam `hub.pid` (identidade do processo), `hub.porta`, a trava e `hub.log`. O log contém eventos curtos, sem tokens nem respostas das integrações; gira ao atingir 1 MB e mantém dois arquivos anteriores. Se o serviço falhar ao iniciar, consulte esse log. Se a porta estiver ocupada, o Hub procura a próxima livre.
 
-Também é possível abrir diretamente os BATs nesta pasta, sem criar atalhos. A criação de atalhos e a inicialização automática não exigem administrador.
+Também é possível abrir diretamente os BATs nesta pasta, sem criar atalhos. Eles usam Windows Script Host (`wscript`) para abrir o Python oculto, sem PowerShell no caminho de ligar ou desligar. O Windows pode mostrar brevemente o console do próprio BAT; use os atalhos para abrir sem console desde o primeiro processo. A criação de atalhos e a inicialização automática não exigem administrador.
 
 ## Modo antigo com janela
 

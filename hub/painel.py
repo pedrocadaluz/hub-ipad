@@ -2,6 +2,7 @@
 
 import argparse
 import base64
+import ctypes
 import io
 import os
 import queue
@@ -9,6 +10,14 @@ import threading
 import time
 import tkinter as tk
 from tkinter import font, messagebox
+
+# O LNK entra diretamente neste modulo; preservar o preparo stdlib antes
+# de importar controle, que depende de psutil.
+if __name__ == '__main__':
+    import importlib.util
+    if any(importlib.util.find_spec(nome) is None for nome in ('psutil', 'segno')):
+        from .inicio import main as preparar
+        raise SystemExit(preparar())
 
 from . import controle
 
@@ -18,6 +27,16 @@ PAINEL = '#1E1A17'
 ACENTO = '#E8833A'
 TEXTO = '#F0EAE2'
 SUAVE = '#B3A69B'
+APP_USER_MODEL_ID = 'Hub.iPad.Painel'
+
+
+def configurar_icone(root):
+    try:
+        root.iconbitmap(default=str(controle.REPO / 'assets/hub.ico'))
+    except tk.TclError:
+        # PNG mantido no repo; Pillow nao e dependencia de execucao.
+        root._hub_icone = tk.PhotoImage(master=root, file=str(controle.REPO / 'assets/hub.png'))
+        root.iconphoto(True, root._hub_icone)
 
 
 class Painel:
@@ -32,9 +51,6 @@ class Painel:
         root.title('Hub iPad')
         root.configure(bg=FUNDO)
         root.resizable(False, False)
-        icone = controle.REPO / 'assets/hub.ico'
-        if icone.exists():
-            root.iconbitmap(str(icone))
         self.fonte = 'Inter' if 'Inter' in font.families(root) else 'Segoe UI'
         root.option_add('*Font', (self.fonte, 10))
         corpo = tk.Frame(root, bg=FUNDO, padx=24, pady=18)
@@ -166,7 +182,10 @@ def main(argv=None):
     parser.add_argument('--desligar', action='store_true')
     parser.add_argument('--demo', action='store_true')
     args = parser.parse_args(argv)
+    if os.name == 'nt':
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_USER_MODEL_ID)
     root = tk.Tk()
+    configurar_icone(root)
     if args.desligar:
         root.withdraw()
         try:

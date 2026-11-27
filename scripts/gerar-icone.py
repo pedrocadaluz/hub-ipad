@@ -6,7 +6,7 @@ import struct
 
 def gerar(destino):
     imagens = []
-    for tamanho in (16, 32, 48, 64):
+    for tamanho in (16, 24, 32, 48, 64, 128, 256):
         pixels = bytearray()
         for y in reversed(range(tamanho)):
             for x in range(tamanho):
@@ -22,7 +22,7 @@ def gerar(destino):
     offset = 6 + len(imagens) * 16
     entradas = bytearray()
     for tamanho, dados in imagens:
-        entradas.extend(struct.pack('<BBBBHHII', tamanho, tamanho, 0, 0, 1, 32, len(dados), offset))
+        entradas.extend(struct.pack('<BBBBHHII', tamanho % 256, tamanho % 256, 0, 0, 1, 32, len(dados), offset))
         offset += len(dados)
     destino.parent.mkdir(parents=True, exist_ok=True)
     destino.write_bytes(struct.pack('<HHH', 0, 1, len(imagens)) + entradas + b''.join(dados for _, dados in imagens))
