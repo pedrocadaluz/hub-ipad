@@ -148,10 +148,7 @@ def abrir_janela(server, ip, token, iniciar_coletor=None, demo=False):
         close()
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description='Hub iPad local')
-    parser.add_argument('--demo', action='store_true', help='servir dados inventados de demonstração')
-    args = parser.parse_args(argv)
+def preparar_runtime(demo=False):
     cfg = config_module.load()
     qr_token_store = QrTokenStore(cfg.data_dir / 'sessao.json')
     token = qr_token_store.obter(cfg.token)
@@ -168,10 +165,18 @@ def main(argv=None):
         VercelAdapter(token=secrets.get('HUB_VERCEL_TOKEN'), team_id=secrets.get('HUB_VERCEL_TEAM_ID')),
         SupabaseAdapter(token=secrets.get('HUB_SUPABASE_TOKEN'), project_refs=[ref.strip() for ref in secrets.get('HUB_SUPABASE_PROJECTS', '').split(',') if ref.strip()])]
     habilitar_diagnostico(adapters, cfg.data_dir, secrets)
-    collector = None if args.demo else Collector(adapters, store)
-    server = criar(cfg, store, demo=args.demo, collector=collector, qr_token_store=qr_token_store, local_ip=ip)
+    collector = None if demo else Collector(adapters, store)
+    server = criar(cfg, store, demo=demo, collector=collector, qr_token_store=qr_token_store, local_ip=ip)
+    return server, collector, ip, token
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description='Hub iPad local')
+    parser.add_argument('--demo', action='store_true', help='servir dados inventados de demonstração')
+    args = parser.parse_args(argv)
+    server, collector, ip, token = preparar_runtime(args.demo)
     try:
-        abrir_janela(server, ip, cfg.token, collector.iniciar if collector else None, args.demo)
+        abrir_janela(server, ip, token, collector.iniciar if collector else None, args.demo)
     finally:
         if collector:
             collector.parar()

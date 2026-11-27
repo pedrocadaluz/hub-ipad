@@ -1,4 +1,5 @@
 from pathlib import Path
+import socket
 import subprocess
 from types import SimpleNamespace
 
@@ -48,3 +49,11 @@ def test_main_reutiliza_token_persistido_e_entrega_store_ao_servidor(monkeypatch
 
 def test_endereco_qr_contem_ip_porta_e_token():
     assert launcher.endereco_qr('192.168.1.12', 8901, 'token-demo') == 'http://192.168.1.12:8901/?t=token-demo'
+
+
+def test_porta_ocupada_escolhe_outra():
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen()
+        porta = listener.getsockname()[1]
+        assert launcher.porta_livre(porta, '127.0.0.1') > porta
