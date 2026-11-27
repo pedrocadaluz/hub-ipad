@@ -52,7 +52,7 @@ def test_adaptadores_de_cota_expoem_provedor_padronizado(tmp_path):
 
 
 def test_antigravity_sem_fonte_publica_devolve_sem_dados():
-    assert AntigravityQuotaAdapter().coletar()['estado'] == 'sem_dados'
+    assert AntigravityQuotaAdapter(initial_delay_s=999).coletar()['estado'] == 'sem_dados'
 
 
 def test_foco_fica_disponivel_sem_privacidade(tmp_path):
@@ -341,15 +341,124 @@ def test_antigravity_main_usa_sessao_zero_do_primeiro_grupo():
     from hub.adapters.agy_quota import AntigravityQuotaAdapter, analisar_antigravity
     from pathlib import Path
     fixture = (Path(__file__).parent / 'fixtures' / 'antigravity_usage.json').read_text(encoding='utf-8')
-    adapter = AntigravityQuotaAdapter()
+    adapter = AntigravityQuotaAdapter(initial_delay_s=999)
     adapter._current = lambda: analisar_antigravity(fixture)
     value = adapter.coletar()['valor']['provedores'][0]
     assert value['pct'] == 0
-    assert value['rotulo'] == 'Sess\u00e3o, Gemini'
+    assert value['rotulo'] == 'Sess\u00e3o \u00b7 Gemini'
     assert value['estado'] == 'ok'
     assert value['plano'] is None
     assert adapter.intervalo_s <= 5
     assert adapter.refresh_intervalo_s == 600
+
+
+def test_antigravity_inicia_leitura_na_partida_sem_atraso(monkeypatch):
+    from pathlib import Path
+    fixture = (Path(__file__).parent / 'fixtures' / 'antigravity_usage.json').read_text(encoding='utf-8')
+    adapter = AntigravityQuotaAdapter()
+    assert adapter.initial_delay_s == 0
+    adapter._obter_resposta = lambda: fixture
+
+    first = adapter.coletar()
+    assert first['estado'] in ('sem_dados', 'ok')
+    worker = adapter._worker
+    if worker is not None:
+        worker.join(timeout=2)
+
+    second = adapter.coletar()
+    assert second['estado'] == 'ok'
+    provider = second['valor']['provedores'][0]
+    assert provider['pct'] == 0
+    assert provider['rotulo'] == 'Sess\u00e3o \u00b7 Gemini'
+
+
+def test_antigravity_env_garante_userprofile_e_appdata(monkeypatch, tmp_path):
+    for var in ('USERPROFILE', 'HOME', 'HOMEDRIVE', 'HOMEPATH', 'APPDATA', 'LOCALAPPDATA'):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setattr('pathlib.Path.home', lambda: tmp_path)
+
+    adapter = AntigravityQuotaAdapter(initial_delay_s=999)
+    env = adapter.env()
+    assert env['USERPROFILE'] == str(tmp_path)
+    assert env['APPDATA'] == str(tmp_path / 'AppData' / 'Roaming')
+
+    calls = {}
+    class Process:
+        returncode = 0
+        def communicate(self, input=None, timeout=None): return '{}', None
+        def poll(self): return 0
+    monkeypatch.setattr('shutil.which', lambda name: 'agy.exe')
+    monkeypatch.setattr('subprocess.Popen', lambda args, **kwargs: calls.update(kwargs) or Process())
+    adapter._obter_resposta()
+    assert calls['env']['USERPROFILE'] == str(tmp_path)
+    assert calls['env']['APPDATA'] == str(tmp_path / 'AppData' / 'Roaming')
+
+
+def test_antigravity_diagnostico_registra_falhas_sem_saida(monkeypatch, tmp_path):
+    log = tmp_path / 'diagnostico.log'
+    adapter = AntigravityQuotaAdapter(initial_delay_s=999)
+    adapter.habilitar_diagnostico(log)
+
+    monkeypatch.setattr('shutil.which', lambda name: None)
+    adapter._executar()
+
+    monkeypatch.setattr('shutil.which', lambda name: 'agy.exe')
+    class FailedProcess:
+        returncode = 1
+        def communicate(self, input=None, timeout=None): return 'SAIDA_SECRETA_RC1', None
+        def poll(self): return 1
+    monkeypatch.setattr('subprocess.Popen', lambda args, **kwargs: FailedProcess())
+    adapter._executar()
+
+    class InvalidProcess:
+        returncode = 0
+        def communicate(self, input=None, timeout=None): return 'SAIDA_SECRETA_INVALIDA', None
+        def poll(self): return 0
+    monkeypatch.setattr('subprocess.Popen', lambda args, **kwargs: InvalidProcess())
+    adapter._executar()
+
+    lines = [json.loads(line) for line in log.read_text(encoding='utf-8').splitlines()]
+    assert len(lines) == 3
+    assert lines[0]['adaptador'] == 'agy_quota'
+    assert lines[0]['etapa'] == 'resolver_executavel'
+    assert lines[0]['classe_excecao'] == 'FileNotFoundError'
+    assert isinstance(lines[0]['duracao_ms'], int)
+
+    assert lines[1]['etapa'] == 'ler_resposta'
+    assert lines[1]['codigo_retorno'] == 1
+    assert lines[1]['classe_excecao'] == 'CommandFailure'
+    assert isinstance(lines[1]['duracao_ms'], int)
+
+    assert lines[2]['etapa'] == 'analisar_resposta'
+    assert lines[2]['classe_excecao'] == 'RespostaInvalida'
+    assert isinstance(lines[2]['duracao_ms'], int)
+
+    raw_log = log.read_text(encoding='utf-8')
+    assert 'SAIDA_SECRETA_RC1' not in raw_log
+    assert 'SAIDA_SECRETA_INVALIDA' not in raw_log
+
+
+def test_antigravity_paridade_maestri_e_validacao_numerica():
+    from hub.adapters.agy_quota import analisar_antigravity
+    payload = {
+        'status': 'SUCCESS',
+        'command': {'data': {'groups': [
+            {'name': 'Gemini Models', 'buckets': [
+                {'id': 'gemini-weekly', 'name': 'Gemini', 'window': 'weekly', 'remaining_fraction': 1 - 0.077299535274505615, 'reset_time': '2026-12-03T14:32:15Z'},
+                {'id': 'gemini-5h', 'name': 'Gemini', 'window': '5h', 'remaining_fraction': 1 - 0.02170342206954956, 'reset_time': '2026-11-27T01:29:31Z'},
+                {'id': 'gemini-bool', 'name': 'Gemini', 'window': '5h', 'remaining_fraction': True, 'reset_time': '2026-11-27T01:29:31Z'},
+            ]},
+            {'name': 'Claude and GPT models', 'buckets': [
+                {'id': '3p-weekly', 'name': 'Claude', 'window': 'weekly', 'remaining_fraction': 1, 'reset_time': '1970-01-01T00:00:00Z'},
+                {'id': '3p-5h', 'name': 'Claude', 'window': '5h', 'remaining_fraction': 1.0, 'reset_time': '1970-01-01T00:00:00Z'},
+            ]},
+        ]}},
+    }
+    result = analisar_antigravity(json.dumps(payload))
+    assert [item['pct'] for item in result['grupos'][0]['itens']] == [8, 2]
+    assert [item['pct'] for item in result['grupos'][1]['itens']] == [0, 0]
+    assert [item['reinicia_em'] for item in result['grupos'][1]['itens']] == [None, None]
+    assert analisar_antigravity(json.dumps({**payload, 'status': 'ERROR'})) is None
 
 
 def test_codex_diagnostico_registra_etapa_sem_saida_do_protocolo(tmp_path):

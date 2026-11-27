@@ -45,7 +45,7 @@ class ComandoQuotaAdapter(Adapter):
                 getattr(error, 'etapa', 'executar_comando'),
                 getattr(error, 'codigo_retorno', None),
                 (time.perf_counter() - iniciado) * 1000,
-                getattr(error, 'classe_excecao', type(error).__name__),
+                getattr(error, 'classe_excecao', None) or type(error).__name__,
             )
         except OSError:
             pass
@@ -61,7 +61,7 @@ class ComandoQuotaAdapter(Adapter):
             process = subprocess.Popen([executable, *self.comando[1:]], stdin=subprocess.PIPE,
                                        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                                        text=True, encoding='utf-8', errors='replace',
-                                       shell=False, bufsize=1)
+                                       shell=False, bufsize=1, env=self.env())
             stage = 'ler_resposta'
             try:
                 stdout, _ = process.communicate(self.stdin(), timeout=self.timeout_s)
@@ -91,6 +91,9 @@ class ComandoQuotaAdapter(Adapter):
                     pass
 
     def stdin(self):
+        return None
+
+    def env(self):
         return None
 
     def _executar(self):

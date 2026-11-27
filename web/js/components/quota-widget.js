@@ -66,7 +66,10 @@ export function renderQuotaWidget(container, cotasData, onSelect) {
     name.textContent = p.nome;
     const sub = document.createElement('div');
     sub.className = 'cota-sub';
-    sub.textContent = p.rotulo || (p.id === 'antigravity' ? 'Sessão, Gemini' : 'Sessão');
+    const rotulo = p.rotulo === 'Sessão, Gemini'
+      ? 'Sessão · Gemini'
+      : (p.rotulo || (p.id === 'antigravity' ? 'Sessão · Gemini' : 'Sessão'));
+    sub.textContent = rotulo;
     info.appendChild(name);
     info.appendChild(sub);
     row.appendChild(info);
@@ -80,11 +83,18 @@ export function renderQuotaWidget(container, cotasData, onSelect) {
     else if (p.id === 'codex') barColor = 'var(--cota-codex)';
     else if (p.id === 'antigravity') barColor = 'var(--cota-agy)';
 
-    const isAvailable = p.estado === 'ok' && p.pct !== null && p.pct !== undefined;
+    const parsedPct = (p.pct === null || p.pct === undefined || p.pct === '' || typeof p.pct === 'boolean')
+      ? NaN
+      : Number(p.pct);
+    const isAvailable = p.estado === 'ok' && Number.isFinite(parsedPct);
+    const pctVal = isAvailable ? Math.max(0, Math.min(100, Math.round(parsedPct))) : 0;
     const barFill = document.createElement('div');
     barFill.className = 'cota-bar-fill';
     barFill.style.backgroundColor = barColor;
-    barFill.style.width = isAvailable ? `${Math.max(0, Math.min(100, p.pct))}%` : '0%';
+    barFill.style.width = isAvailable ? `${pctVal}%` : '0%';
+    if (!isAvailable) {
+      barTrack.classList.add('is-unavailable');
+    }
     barTrack.appendChild(barFill);
     row.appendChild(barTrack);
 
@@ -93,11 +103,9 @@ export function renderQuotaWidget(container, cotasData, onSelect) {
     val.className = 'cota-val tabular-nums';
     if (!isAvailable) {
       val.textContent = 'indisponível';
-      val.style.fontSize = '11px';
-      val.style.width = 'auto';
-      val.style.color = 'var(--text-secondary)';
+      val.classList.add('is-unavailable');
     } else {
-      val.textContent = `${p.pct}%`;
+      val.textContent = `${pctVal}%`;
     }
     row.appendChild(val);
 

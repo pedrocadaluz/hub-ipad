@@ -57,7 +57,7 @@ def demo_estado():
             'provedores': [
                 {'id': 'claude', 'nome': 'Claude Code', 'plano': 'Max', 'rotulo': 'Sess\u00e3o', 'pct': 6, 'reinicia_em': (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat(), 'estado': 'ok'},
                 {'id': 'codex', 'nome': 'Codex', 'plano': 'Plus', 'rotulo': 'Sess\u00e3o', 'pct': 35, 'reinicia_em': (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(), 'estado': 'ok'},
-                {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Sess\u00e3o, Gemini', 'pct': 12, 'reinicia_em': None, 'estado': 'ok'},
+                {'id': 'antigravity', 'nome': 'Antigravity', 'plano': None, 'rotulo': 'Sess\u00e3o \u00b7 Gemini', 'pct': 12, 'reinicia_em': None, 'estado': 'ok'},
             ], 'outras': {'rotulo': 'GPT, Gemini, Fable e outras', 'total': 3},
         }},
         'foco': {'estado': 'ok', 'atualizado_em': now, 'valor': {
