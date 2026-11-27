@@ -8,7 +8,25 @@ Painel local de monitoramento para abrir no Safari do iPad. O servidor Python co
 - Rede local compartilhada pelo computador e iPad.
 - Para as integrações, tokens pessoais com permissões apenas de leitura.
 
-## Instalar e iniciar
+## Ligar e desligar sem terminal
+
+1. Instale o [Python para Windows](https://www.python.org/downloads/windows/) 3.9 ou superior.
+2. Execute **Criar atalhos.bat** uma vez. Ele cria **Hub iPad** e **Hub iPad - Desligar** na Área de Trabalho.
+3. Abra **Hub iPad** e clique em **Ligar**. Se faltarem componentes, aceite a instalação com um clique e acompanhe o progresso na janela aberta.
+4. No iPad, abra a Câmera, aponte para o QR e abra o endereço no Safari. Os dois aparelhos precisam estar na mesma rede local.
+5. Use **Desligar** no painel ou o atalho **Hub iPad - Desligar**, que mostra uma confirmação ao terminar.
+
+Fechar o painel mantém o serviço em segundo plano. Reabrir mostra seu estado atual. Dois painéis podem controlar o mesmo serviço; a trava impede serviços duplicados. **Gerar novo QR** pede confirmação e invalida os acessos anteriores.
+
+Marque **Ligar junto com o Windows** para iniciar o serviço ao entrar na sua conta, sem abrir o painel. Desmarque para remover a inicialização automática. Se mover ou apagar a pasta do programa, remova essa opção antes e recrie os atalhos na nova pasta.
+
+O serviço fica ligado sem limite de inatividade por padrão. Opcionalmente, defina a variável de ambiente `HUB_OCIOSO_MIN` antes de iniciá-lo: `0` desativa o desligamento automático, `30` desliga após 30 minutos sem cliente. Essa opção vale para o novo serviço; o launcher antigo mantém seu comportamento.
+
+O link **Abrir pasta de dados** leva a `%APPDATA%\hub-ipad`. Ali ficam `hub.pid` (identidade do processo), `hub.porta`, a trava e `hub.log`. O log contém eventos curtos, sem tokens nem respostas das integrações; gira ao atingir 1 MB e mantém dois arquivos anteriores. Se o serviço falhar ao iniciar, consulte esse log. Se a porta estiver ocupada, o Hub procura a próxima livre.
+
+Também é possível abrir diretamente os BATs nesta pasta, sem criar atalhos. A criação de atalhos e a inicialização automática não exigem administrador.
+
+## Modo antigo com janela
 
 Abra um terminal nesta pasta e rode:
 
