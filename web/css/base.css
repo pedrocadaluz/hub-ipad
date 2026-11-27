@@ -445,6 +445,10 @@ html, body {
   margin: 0 4px;
 }
 
+.cota-bar-track.is-unavailable {
+  opacity: 0.45;
+}
+
 .cota-bar-fill {
   height: 100%;
   border-radius: 3px;
@@ -459,6 +463,12 @@ html, body {
   width: 38px;
   text-align: right;
   flex-shrink: 0;
+}
+
+.cota-val.is-unavailable {
+  font-size: 11px;
+  width: auto;
+  color: var(--text-secondary);
 }
 
 .cota-arrow {

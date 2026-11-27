@@ -247,7 +247,7 @@ def criar(config, store, demo=False, collector=None, qr_token_store=None, sessio
             from datetime import datetime, timezone
             pc = self._block('pc')
             providers = []
-            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Sess\u00e3o'), ('codex_quota', 'codex', 'Codex', 'Sess\u00e3o'), ('agy_quota', 'antigravity', 'Antigravity', 'Sess\u00e3o, Gemini')]
+            provider_map = [('claude_quota', 'claude', 'Claude Code', 'Sess\u00e3o'), ('codex_quota', 'codex', 'Codex', 'Sess\u00e3o'), ('agy_quota', 'antigravity', 'Antigravity', 'Sess\u00e3o \u00b7 Gemini')]
             for key, pid, name, label in provider_map:
                 block = self._block(key)
                 value = block['valor']

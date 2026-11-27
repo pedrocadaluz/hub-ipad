@@ -84,8 +84,12 @@ export async function abrirGlanceCota(providerId) {
 
           const pct = document.createElement('span');
           pct.className = 'glance-quota-row-pct tabular-nums';
-          const itemDisponivel = item.pct !== null && item.pct !== undefined;
-          pct.textContent = itemDisponivel ? `${item.pct}%` : 'indisponível';
+          const parsedPct = (item.pct === null || item.pct === undefined || item.pct === '' || typeof item.pct === 'boolean')
+            ? NaN
+            : Number(item.pct);
+          const itemDisponivel = Number.isFinite(parsedPct);
+          const pctVal = itemDisponivel ? Math.max(0, Math.min(100, Math.round(parsedPct))) : 0;
+          pct.textContent = itemDisponivel ? `${pctVal}%` : 'indisponível';
           if (!itemDisponivel) {
             pct.style.fontSize = '12px';
             pct.style.color = 'var(--text-secondary)';
@@ -94,7 +98,7 @@ export async function abrirGlanceCota(providerId) {
           row.appendChild(top);
 
           // Barra segmentada (~40 segmentos)
-          const segBar = SegmentedProgressBar(itemDisponivel ? item.pct : 0, corCheio, corVazio, { total: 40, height: 14 });
+          const segBar = SegmentedProgressBar(pctVal, corCheio, corVazio, { total: 40, height: 14 });
           row.appendChild(segBar);
 
           const bottom = document.createElement('div');
